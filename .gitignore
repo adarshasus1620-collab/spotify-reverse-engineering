@@ -1,0 +1,49 @@
+# Original APK files
+*.apk
+*.apks
+*.xapk
+
+# Private reverse engineering data
+decompiled/
+private/
+original-apks/
+extracted/
+analysis-raw/
+native-dumps/
+
+# Credentials and secrets
+.env
+.env.*
+!.env.example
+credentials.json
+secrets.json
+*.key
+*.pem
+*.jks
+*.keystore
+
+# Network captures
+*.pcap
+*.pcapng
+*.har
+*.log
+
+# Android and Gradle
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.cxx/
+
+# Backend
+node_modules/
+dist/
+
+# Python
+__pycache__/
+.venv/
+
+# System files
+Thumbs.db
+.DS_Store
