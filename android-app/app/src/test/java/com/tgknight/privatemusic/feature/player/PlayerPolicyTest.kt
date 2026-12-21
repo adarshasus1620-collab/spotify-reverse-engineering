@@ -1,6 +1,9 @@
 package com.tgknight.privatemusic.feature.player
 
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.dp
 import com.tgknight.privatemusic.core.designsystem.MusicMotion
+import com.tgknight.privatemusic.core.designsystem.artwork.PreviewArtwork
 import com.tgknight.privatemusic.feature.home.previewTracks
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -9,6 +12,41 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlayerPolicyTest {
+    @Test
+    fun glassControlsFitNarrowPanesAndKeepPlayProminent() {
+        for (width in listOf(180, 220, 248, 280, 320, 360, 412, 452, 720)) {
+            val sizes = transportSizes(width.dp)
+            val circles = (sizes.small + sizes.skip) * 2 + sizes.play
+            assertTrue(circles + 4.dp * 4 <= width.dp)
+            assertTrue(sizes.play > sizes.skip && sizes.skip > sizes.small)
+            assertTrue(sizes.play <= 90.dp)
+        }
+    }
+
+    @Test
+    fun eachCoverKeepsItsOwnColorsAcrossAppearances() {
+        for (light in listOf(false, true)) {
+            val palettes = PreviewArtwork.entries.map { playerPalette(it.palette, light) }
+            assertEquals(PreviewArtwork.entries.size, palettes.map { it.dominant }.distinct().size)
+            assertEquals(PreviewArtwork.entries.map { it.palette.highlight }, palettes.map { it.highlight })
+        }
+    }
+
+    @Test
+    fun foregroundContrastsWithEachBaseGradientStop() {
+        for (cover in PreviewArtwork.entries) {
+            for (light in listOf(false, true)) {
+                val palette = playerPalette(cover.palette, light)
+                val ink = palette.foreground.luminance()
+                for (stop in listOf(palette.dominant, palette.secondary, palette.base)) {
+                    val ground = stop.luminance()
+                    val contrast = (maxOf(ink, ground) + 0.05f) / (minOf(ink, ground) + 0.05f)
+                    assertTrue(contrast >= 4.5f)
+                }
+            }
+        }
+    }
+
     @Test
     fun queueExcludesOnlyTheSelectedPreviewInCatalogOrder() {
         for (track in previewTracks) {

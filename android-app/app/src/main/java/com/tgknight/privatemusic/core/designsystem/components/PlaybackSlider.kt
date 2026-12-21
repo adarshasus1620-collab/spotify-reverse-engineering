@@ -28,31 +28,47 @@ fun PlaybackSlider(
     description: String,
     modifier: Modifier = Modifier,
     color: Color = LocalContentColor.current,
+    railColor: Color = color.copy(alpha = 0.24f),
     onChange: ((Float) -> Unit)? = null
 ) {
     val value = if (fraction.isFinite()) fraction.coerceIn(0f, 1f) else 0f
     val bounds = modifier.fillMaxWidth().height(LocalMusicLayout.current.spacing.touchTarget)
         .semantics { contentDescription = description }
     if (onChange == null) {
-        PlaybackRail(value, color.copy(alpha = 0.82f), bounds.progressSemantics(value).semantics { disabled() })
+        PlaybackRail(value, color, railColor, bounds.progressSemantics(value).semantics { disabled() })
     } else {
         Slider(
             value = value, onValueChange = onChange, modifier = bounds,
             thumb = {},
-            track = { PlaybackRail(it.value, color, Modifier.fillMaxWidth().height(6.dp)) }
+            track = { PlaybackRail(it.value, color, railColor, Modifier.fillMaxWidth().height(14.dp), showThumb = true) }
         )
     }
 }
 
 @Composable
-private fun PlaybackRail(value: Float, color: Color, modifier: Modifier) {
+private fun PlaybackRail(
+    value: Float,
+    color: Color,
+    railColor: Color,
+    modifier: Modifier,
+    showThumb: Boolean = false
+) {
     Canvas(modifier) {
         val thickness = 4.dp.toPx().coerceAtMost(size.height)
         val radius = CornerRadius(thickness / 2)
         val top = (size.height - thickness) / 2
-        drawRoundRect(color.copy(alpha = color.alpha * 0.28f), Offset(0f, top), Size(size.width, thickness), radius)
+        drawRoundRect(railColor, Offset(0f, top), Size(size.width, thickness), radius)
+        drawRoundRect(
+            Color.White.copy(alpha = 0.18f), Offset(radius.x, top),
+            Size((size.width - thickness).coerceAtLeast(0f), 0.7.dp.toPx()), radius
+        )
         val width = value * size.width
         val start = if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f
-        drawRoundRect(color, Offset(start, top), Size(width, thickness), radius)
+        if (width > 0f) drawRoundRect(color, Offset(start, top), Size(width, thickness), radius)
+        if (showThumb) {
+            val thumb = Offset(if (layoutDirection == LayoutDirection.Rtl) start else width, center.y)
+            drawCircle(color.copy(alpha = 0.30f), 7.dp.toPx(), thumb)
+            drawCircle(color, 5.dp.toPx(), thumb)
+        }
     }
 }

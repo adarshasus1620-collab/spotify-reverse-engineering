@@ -1,16 +1,15 @@
 package com.tgknight.privatemusic.feature.player
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,22 +17,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.tgknight.privatemusic.R
 import com.tgknight.privatemusic.core.designsystem.components.MusicGlyph
 import com.tgknight.privatemusic.core.designsystem.components.MusicIcon
 import com.tgknight.privatemusic.core.designsystem.components.PlaybackSlider
-import com.tgknight.privatemusic.core.designsystem.dockAccent
-import com.tgknight.privatemusic.core.designsystem.glass.GlassIconButton
 import com.tgknight.privatemusic.core.model.Track
 import com.tgknight.privatemusic.feature.discovery.durationLabel
 
+// Queue keeps its original plain close action.
 @Composable
 internal fun PlayerAction(glyph: MusicGlyph, description: String, onClick: () -> Unit) {
     IconButton(onClick) {
@@ -49,65 +47,90 @@ internal fun PlayerControls(
     onQueue: () -> Unit,
     queueVisible: Boolean
 ) {
-    val colors = MaterialTheme.colorScheme
-    val secondary = Color.White.copy(alpha = 0.78f)
+    val ink = LocalContentColor.current
+    val secondary = ink.copy(alpha = 0.78f)
+    val type = MaterialTheme.typography
     Column(Modifier.fillMaxWidth().playerFade()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(end = 10.dp)) {
-                Text(track.title, style = MaterialTheme.typography.headlineSmall)
-                Text(track.artist, style = MaterialTheme.typography.bodyLarge, color = secondary)
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(
+                    track.title, Modifier.semantics { heading() }, style = type.headlineSmall,
+                    fontWeight = FontWeight.Bold, letterSpacing = (-0.55).sp
+                )
+                Text(
+                    track.artist, Modifier.padding(top = 2.dp), style = type.titleMedium,
+                    fontWeight = FontWeight.Normal, color = secondary
+                )
             }
-            GlassIconButton(
-                glyph = if (favorite) MusicGlyph.Heart else MusicGlyph.HeartOutline,
-                description = stringResource(if (favorite) R.string.unfavorite_track else R.string.favorite_track, track.title),
-                onClick = onFavorite, isSelected = favorite,
-                tint = if (favorite) colors.dockAccent else colors.onSurface
+            PlayerGlassButton(
+                if (favorite) MusicGlyph.Heart else MusicGlyph.HeartOutline,
+                stringResource(if (favorite) R.string.unfavorite_track else R.string.favorite_track, track.title),
+                selected = favorite, onClick = onFavorite
             )
         }
-        PlaybackSlider(0f, stringResource(R.string.preview_progress), Modifier.height(30.dp), color = Color.White)
+
+        // Only the rail is visible at zero. There is no clock, position stub or seek action.
+        PlaybackSlider(
+            fraction = 0f, description = stringResource(R.string.preview_progress),
+            modifier = Modifier.padding(top = 6.dp).height(26.dp),
+            color = MaterialTheme.colorScheme.primary, railColor = ink.copy(alpha = 0.26f)
+        )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(stringResource(R.string.preview_start), style = MaterialTheme.typography.bodySmall, color = secondary)
-            Text(track.durationLabel(), style = MaterialTheme.typography.bodySmall, color = secondary)
+            Text(stringResource(R.string.preview_start), style = type.labelMedium, color = secondary)
+            Text(track.durationLabel(), style = type.labelMedium, color = secondary)
         }
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            UnavailableControl(MusicGlyph.Shuffle, stringResource(R.string.shuffle), 22.dp)
-            UnavailableControl(MusicGlyph.Previous, stringResource(R.string.previous_track), 32.dp)
-            UnavailableControl(MusicGlyph.Play, stringResource(R.string.preview_play_unavailable), 30.dp)
-            UnavailableControl(MusicGlyph.Next, stringResource(R.string.next_track), 32.dp)
-            UnavailableControl(MusicGlyph.Repeat, stringResource(R.string.repeat), 22.dp)
-        }
+
+        TransportRow()
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            UnavailableControl(MusicGlyph.Volume, stringResource(R.string.volume_unavailable), 21.dp)
+            PlayerGlassButton(MusicGlyph.Volume, stringResource(R.string.volume_unavailable), diameter = 38.dp, iconSize = 19.dp)
             Text(
                 stringResource(R.string.preview_unavailable), Modifier.weight(1f).padding(horizontal = 8.dp),
-                color = secondary, style = MaterialTheme.typography.bodySmall
+                color = secondary, style = type.bodySmall, textAlign = TextAlign.Center
             )
-            GlassIconButton(
+            PlayerGlassButton(
                 MusicGlyph.Queue, stringResource(if (queueVisible) R.string.close_queue else R.string.open_queue),
-                onQueue, isSelected = queueVisible,
-                tint = if (queueVisible) colors.dockAccent else colors.onSurface
+                selected = queueVisible, onClick = onQueue
             )
         }
     }
 }
 
+internal data class TransportSizes(val small: Dp, val skip: Dp, val play: Dp)
+
+internal fun transportSizes(width: Dp): TransportSizes {
+    // Budget the five circles together, leaving breathing room between them.
+    val scale = (width / 308.dp).coerceIn(0f, 1.18f)
+    return TransportSizes(40.dp * scale, 52.dp * scale, 76.dp * scale)
+}
+
 @Composable
-private fun UnavailableControl(glyph: MusicGlyph, description: String, edge: Dp) {
-    val play = glyph == MusicGlyph.Play
-    Box(
-        Modifier.size(if (play) 64.dp else edge)
-            .then(if (play) Modifier.background(Color.White.copy(alpha = 0.76f), CircleShape) else Modifier)
-            .semantics {
-                contentDescription = description
-                role = Role.Button
-                disabled()
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        MusicIcon(glyph, Modifier.size(edge), if (play) Color.Black else Color.White.copy(alpha = 0.58f))
+private fun TransportRow() {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
+        val sizes = transportSizes(maxWidth)
+        Row(
+            Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PlayerGlassButton(
+                MusicGlyph.Shuffle, stringResource(R.string.shuffle),
+                diameter = sizes.small, iconSize = sizes.small * 0.48f
+            )
+            PlayerGlassButton(
+                MusicGlyph.Previous, stringResource(R.string.previous_track),
+                diameter = sizes.skip, iconSize = sizes.skip * 0.49f
+            )
+            PlayerGlassButton(
+                MusicGlyph.Play, stringResource(R.string.preview_play_unavailable),
+                diameter = sizes.play, iconSize = sizes.play * 0.46f
+            )
+            PlayerGlassButton(
+                MusicGlyph.Next, stringResource(R.string.next_track),
+                diameter = sizes.skip, iconSize = sizes.skip * 0.49f
+            )
+            PlayerGlassButton(
+                MusicGlyph.Repeat, stringResource(R.string.repeat),
+                diameter = sizes.small, iconSize = sizes.small * 0.48f
+            )
+        }
     }
 }

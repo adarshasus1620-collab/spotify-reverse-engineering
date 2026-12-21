@@ -20,11 +20,13 @@ The selection lens follows the accent and springs between tab positions, includi
 
 ## Player and Queue
 
-The full-window player overlays the original browse destination. The underlying layout retains its scroll state and mini artwork anchor. Once fully expanded the host skips drawing the browser. The player and Queue use light system icons over the protected artwork palette and keep controls within safe drawing insets.
+The full-window player overlays the original browse destination. The underlying layout retains its scroll state and mini artwork anchor. Once fully expanded the host skips drawing the browser. Now Playing follows the app appearance and switches system icon contrast with it. Queue retains its dark backdrop and light icons. Both keep controls within safe drawing insets.
 
 Tap the mini-player or drag its artwork or metadata up. Drag the expanded cover or header down to dismiss. Distance and release velocity determine whether the spring completes or returns. A fresh drag interrupts settling. Shared cover movement uses measured root positions and graphics-layer transforms. Reduced motion removes spatial travel, and disabled motion snaps the release. Buttons and Android Back provide alternatives.
 
-The bounded artwork cache supplies both cover sizes. Darkened palette gradients and a radial highlight provide the base diffusion. Eligible hardware also blurs a small cover thumbnail before scaling it. There is no live full-screen blur.
+The bounded artwork cache supplies both cover sizes. Now Playing uses the cover palette for the vertical gradient, ambient glow around the artwork and a smaller reflection near the controls. Eligible hardware also blurs a small cover thumbnail before scaling it. There is no live full-screen blur.
+
+Player controls use locally scoped glass colors, directional highlights and a thin rim. The lightweight path skips thumbnail blur, secondary button shadows and most radial reflections. Available actions use the existing spring press feedback. Disabled transport and volume controls have no click action. The preview rail stays at zero with no thumb or seek action. The chosen accent colors the filled portion when a nonzero position is supplied.
 
 Queue lists the selected preview separately and the other previews in catalog order. It opens beside the player when the adaptive policy permits. Selecting a row returns to Player with the new preview ID. Closing Queue leaves the selection unchanged. Session favorites, track information, selection and navigation are available. Progress, volume, transport, shuffle and repeat are unavailable. There is no audio, persistent play history, automatic advance or queue editing.
 
@@ -37,5 +39,6 @@ Queue lists the selected preview separately and the other previews in catalog or
 5. On an expanded window, open two playlist shortcuts and use Back. Verify the Library parent, session favorites and Settings and Create access.
 6. Interrupt cover expansion and swipe dismissal in both directions. Check contrast from Light mode, short landscape scrolling and the tablet Queue panel.
 7. On the Galaxy A03 Core, check TalkBack, light and dark themes, scroll frame deadlines and memory during repeated transitions. Compare against the previous build under matching conditions.
+8. Check all five covers in Light and Dark. Verify the Play glyph, title, artist, time labels and preview notice remain readable. Check Favorite and Queue with each accent and confirm that TalkBack exposes no playback or seek action.
 
 Compilation of instrumentation sources does not establish runtime behavior. Physical-device visual quality and performance require measurements.

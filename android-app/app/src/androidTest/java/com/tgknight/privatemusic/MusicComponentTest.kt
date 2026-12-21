@@ -40,6 +40,7 @@ import com.tgknight.privatemusic.core.designsystem.components.PlaybackSlider
 import com.tgknight.privatemusic.core.designsystem.glass.GlassIconButton
 import com.tgknight.privatemusic.domain.settings.AccentColor
 import com.tgknight.privatemusic.feature.home.previewTracks
+import com.tgknight.privatemusic.feature.player.PlayerControls
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -66,6 +67,31 @@ class MusicComponentTest {
             .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).performClick().assertIsSelected()
         compose.onNodeWithContentDescription("Preview position").assertIsNotEnabled()
             .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.SetProgress))
+    }
+
+    @Test
+    fun playerGlassKeepsPreviewTransportDisabledAndActionsAvailable() {
+        val track = previewTracks.first()
+        var queueOpened = false
+        compose.setContent {
+            PrivateMusicTheme(false, AccentColor.RED) {
+                var favorite by remember { mutableStateOf(false) }
+                PlayerControls(track, favorite, { favorite = !favorite }, { queueOpened = true }, false)
+            }
+        }
+        for (label in listOf(
+            "Shuffle", "Previous track", "Play unavailable in preview", "Next track", "Repeat",
+            "Volume unavailable in preview"
+        )) {
+            compose.onNodeWithContentDescription(label).assertIsNotEnabled()
+                .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
+        }
+        compose.onNodeWithContentDescription("Playback position, preview only").assertIsNotEnabled()
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.SetProgress))
+        compose.onNodeWithContentDescription("Favorite ${track.title}").performClick()
+        compose.onNodeWithContentDescription("Remove ${track.title} from favorites").assertIsSelected()
+        compose.onNodeWithContentDescription("Queue").performClick()
+        compose.runOnIdle { assertTrue(queueOpened) }
     }
 
     @Test

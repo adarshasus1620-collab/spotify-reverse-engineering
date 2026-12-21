@@ -45,7 +45,8 @@ fun PrivateMusicApp(appViewModel: AppViewModel, onDarkThemeChanged: (Boolean) ->
         ThemeMode.LIGHT -> false
     }
     val immersive = state.destination == AppDestination.Player || state.destination == AppDestination.Queue
-    LaunchedEffect(darkTheme, immersive) { onDarkThemeChanged(darkTheme || immersive) }
+    val darkBars = darkTheme || state.destination == AppDestination.Queue
+    LaunchedEffect(darkBars) { onDarkThemeChanged(darkBars) }
     PrivateMusicTheme(darkTheme = darkTheme, accentColor = state.preferences.accentColor) {
         val snackbarHostState = remember { SnackbarHostState() }
         BackHandler(enabled = state.backStack.size > 1) { appViewModel.goBack() }
