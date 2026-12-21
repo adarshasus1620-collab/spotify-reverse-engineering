@@ -1,28 +1,37 @@
 package com.tgknight.privatemusic.feature.settings
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.tgknight.privatemusic.core.designsystem.adaptive.LocalMusicLayout
-import com.tgknight.privatemusic.core.designsystem.components.GroupedSettingsCard
+import com.tgknight.privatemusic.R
+import com.tgknight.privatemusic.core.designsystem.LocalMusicMotion
+import com.tgknight.privatemusic.core.designsystem.MusicMotion
+import com.tgknight.privatemusic.core.designsystem.components.MusicGlyph
+import com.tgknight.privatemusic.core.designsystem.components.MusicIcon
 import com.tgknight.privatemusic.core.designsystem.components.SettingsSeparator
 import com.tgknight.privatemusic.core.navigation.AppDestination
 import com.tgknight.privatemusic.domain.settings.AccentColor
 import com.tgknight.privatemusic.domain.settings.ThemeMode
 import com.tgknight.privatemusic.domain.settings.UserPreferences
+import com.tgknight.privatemusic.feature.discovery.ScreenTitle
+
+// The scaffold has already removed the sidebar and horizontal system insets.
+internal fun fitsSettingsDetail(width: Dp, fontScale: Float): Boolean =
+    width >= 720.dp * fontScale.coerceAtLeast(1f)
 
 @Composable
 fun SettingsScreen(
@@ -30,105 +39,64 @@ fun SettingsScreen(
     preferences: UserPreferences,
     onThemeMode: (ThemeMode) -> Unit,
     onAccentColor: (AccentColor) -> Unit,
-    onNavigate: (AppDestination) -> Unit
+    onNavigate: (AppDestination) -> Unit,
+    privacyOpen: Boolean = false,
+    onBack: () -> Unit = {}
 ) {
-    Column(
-        Modifier.fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(padding)
-            .padding(horizontal = LocalMusicLayout.current.spacing.contentMargin),
-        verticalArrangement = Arrangement.spacedBy(24.dp)
-    ) {
-        Text("Settings", style = MaterialTheme.typography.headlineMedium)
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Appearance", style = MaterialTheme.typography.titleLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ThemeMode.entries.forEach { mode ->
-                    val label = mode.name.lowercase().replaceFirstChar { it.uppercase() }
-                    if (mode == preferences.themeMode) {
-                        Button(onClick = { onThemeMode(mode) }) { Text(label) }
-                    } else {
-                        OutlinedButton(onClick = { onThemeMode(mode) }) { Text(label) }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val split = privacyOpen && fitsSettingsDetail(maxWidth, LocalDensity.current.fontScale)
+        Row(Modifier.fillMaxSize()) {
+            if (!privacyOpen || split) {
+                Box(Modifier.weight(1f)) {
+                    SettingsPage(R.string.tab_settings, padding) {
+                        ScreenTitle(stringResource(R.string.tab_settings))
+                        AppearanceSettings(preferences.themeMode, onThemeMode)
+                        AccentSettings(preferences.accentColor, onAccentColor)
+                        SettingsGroup(R.string.settings_privacy) {
+                            SettingRow(
+                                MusicGlyph.Privacy, Color(0xFF16765E),
+                                if (split) R.string.close_privacy else R.string.open_privacy,
+                                Modifier.clickable(role = Role.Button) {
+                                    if (split) onBack() else onNavigate(AppDestination.Privacy)
+                                },
+                                detail = R.string.privacy_summary
+                            ) {
+                                MusicIcon(
+                                    if (split) MusicGlyph.Clear else MusicGlyph.Chevron,
+                                    Modifier.size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        PlaybackAndAbout()
                     }
                 }
             }
-            Text("Accent color", style = MaterialTheme.typography.titleMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AccentColor.entries.forEach { accent ->
-                    val label = accent.name.lowercase().replaceFirstChar { it.uppercase() }
-                    if (accent == preferences.accentColor) {
-                        Button(onClick = { onAccentColor(accent) }) { Text(label) }
-                    } else {
-                        OutlinedButton(onClick = { onAccentColor(accent) }) { Text(label) }
-                    }
-                }
+            if (split) VerticalDivider()
+            if (privacyOpen) {
+                Box(Modifier.weight(1f)) { PrivacyScreen(padding, onBack) }
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Privacy", style = MaterialTheme.typography.titleLarge)
-            Text(
-                "No account, analytics, advertising SDK, or app permissions are configured. App data is excluded from backup.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            OutlinedButton(onClick = { onNavigate(AppDestination.Privacy) }) {
-                Text("Open privacy dashboard")
-            }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Playback & providers", style = MaterialTheme.typography.titleLarge)
-            Text(
-                "Playback and provider authorization are interfaces only; no provider credentials or audio are connected.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Text(
-            "Preferences and playlists are stored locally. Search is limited to illustrative sample content.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth()
-        )
     }
 }
 
 @Composable
-fun PrivacyScreen(padding: PaddingValues, onBack: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(padding)
-            .padding(horizontal = LocalMusicLayout.current.spacing.contentMargin),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
-    ) {
-        Text("Privacy dashboard", style = MaterialTheme.typography.headlineMedium)
-        Text(
-            "Private by default",
-            color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.titleLarge
-        )
-        GroupedSettingsCard {
-            PrivacyRow("Accounts", "None required")
-            SettingsSeparator()
-            PrivacyRow("Analytics and advertising", "No SDKs included")
-            SettingsSeparator()
-            PrivacyRow("Network permissions", "None declared")
-            SettingsSeparator()
-            PrivacyRow("Cloud backup / device transfer", "Disabled")
-            SettingsSeparator()
-            PrivacyRow("Playlist and preference storage", "On-device only")
-            SettingsSeparator()
-            PrivacyRow("Provider access", "Not connected")
-        }
-        Text(
-            "The privacy filter is an extension point for future provider requests; no network requests are made by this milestone.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        OutlinedButton(onClick = onBack) { Text("Back to settings") }
+private fun PlaybackAndAbout() {
+    SettingsGroup(R.string.settings_playback) {
+        SettingRow(MusicGlyph.Play, Color(0xFFD02850), R.string.audio_title, detail = R.string.audio_detail)
+        SettingsSeparator(rowInset)
+        SettingRow(MusicGlyph.Network, Color(0xFF3753AC), R.string.providers_title, detail = R.string.providers_detail)
     }
-}
-
-@Composable
-private fun PrivacyRow(label: String, value: String) {
-    Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(label, style = MaterialTheme.typography.titleSmall)
-        Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    SettingsGroup(R.string.settings_about) {
+        SettingRow(MusicGlyph.Playlist, Color(0xFFC12B54), R.string.app_name, detail = R.string.app_detail)
+        SettingsSeparator(rowInset)
+        val motion = when (LocalMusicMotion.current) {
+            MusicMotion.STANDARD -> R.string.motion_full
+            MusicMotion.REDUCED -> R.string.motion_reduced
+            MusicMotion.DISABLED -> R.string.motion_off
+        }
+        SettingRow(
+            MusicGlyph.Motion, Color(0xFF6950BA), R.string.motion_title,
+            detail = R.string.motion_detail, value = motion
+        )
     }
 }

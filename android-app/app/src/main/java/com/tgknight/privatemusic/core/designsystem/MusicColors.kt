@@ -40,6 +40,14 @@ val LocalGlassTokens = compositionLocalOf { darkGlass }
 internal val ColorScheme.dockAccent: Color
     get() = if (primary == Color(AccentColor.RED.argb)) Color(0xFFFF334A) else primary
 
+// Small labels need more contrast than the illuminated icon on the same surface.
+internal val ColorScheme.textAccent: Color
+    get() = when (primary) {
+        Color(AccentColor.RED.argb) -> Color(0xFFFF94A7)
+        Color(0xFFE82049) -> Color(0xFFA41132)
+        else -> primary
+    }
+
 internal fun glassTokens(dark: Boolean) = if (dark) darkGlass else lightGlass
 
 private val darkPalette = darkColorScheme(

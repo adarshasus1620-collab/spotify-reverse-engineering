@@ -33,6 +33,9 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.tgknight.privatemusic.core.designsystem.LocalMusicMotion
 import com.tgknight.privatemusic.core.designsystem.adaptive.LocalMusicLayout
@@ -102,7 +105,11 @@ internal fun AdaptiveScaffold(
                 }
                 val start = layout.sidebarWidth
                 val padding = PaddingValues(top = 16.dp, bottom = clearance + 16.dp)
-                Box(Modifier.fillMaxSize().padding(start = start)) {
+                // Only the incoming destination should participate in TalkBack traversal.
+                val semantics = if (screen == state.browsingDestination) {
+                    Modifier.semantics { isTraversalGroup = true }
+                } else Modifier.clearAndSetSemantics {}
+                Box(Modifier.fillMaxSize().padding(start = start).then(semantics)) {
                     screens.SaveableStateProvider(screen.scrollKey) { content(screen, padding) }
                 }
             }
@@ -135,7 +142,8 @@ internal fun FloatingControls(
         val metrics = dockMetrics(maxWidth - edge * 2, maxHeight)
         val gap = if (metrics.compact) 4.dp else 7.dp
         Column(
-            Modifier.padding(horizontal = edge, vertical = gap).widthIn(max = 760.dp).fillMaxWidth(),
+            Modifier.padding(horizontal = edge, vertical = gap).widthIn(max = 760.dp).fillMaxWidth()
+                .semantics { isTraversalGroup = true },
             verticalArrangement = Arrangement.spacedBy(gap)
         ) {
             GlassMiniPlayer(track, onOpen, Modifier.fillMaxWidth(), height = metrics.miniHeight)

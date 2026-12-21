@@ -18,6 +18,14 @@ Older and constrained devices skip the source layer and blur. A 98% backing unde
 
 The selection lens follows the accent and springs between tab positions, including Search. The indicator mirrors for right-to-left layouts. The mini-player retains its track crossfade. Its disabled transport indicators have no playback action.
 
+## Settings and Privacy
+
+Settings uses the existing theme and accent preferences. Follow system selects the system theme. Turning it off keeps the current device appearance by saving Light or Dark. Choosing a preview directly also switches to manual appearance. Each named accent has a radio button, a checkmark and a 48 dp target.
+
+Privacy opens as a child of Settings. At 720 dp of remaining width or more, multiplied by the font scale when above 100%, both panes can appear together. Each pane scrolls independently. Resizing to a narrower width keeps the dashboard open. Back returns to the settings list.
+
+The dashboard describes this build. Playlists use local JSON, appearance preferences use DataStore, and favorites last for the session. Android backup and transfer rules express the intended exclusions. Device-specific behavior requires verification. The HTTPS address validator has no connected network client. Filtering and statistics are unavailable. Revisit these statements when permissions, storage or providers change.
+
 ## Player and Queue
 
 The full-window player overlays the original browse destination. The underlying layout retains its scroll state and mini artwork anchor. Once fully expanded the host skips drawing the browser. Now Playing follows the app appearance and switches system icon contrast with it. Queue retains its dark backdrop and light icons. Both keep controls within safe drawing insets.
@@ -40,5 +48,8 @@ Queue lists the selected preview separately and the other previews in catalog or
 6. Interrupt cover expansion and swipe dismissal in both directions. Check contrast from Light mode, short landscape scrolling and the tablet Queue panel.
 7. On the Galaxy A03 Core, check TalkBack, light and dark themes, scroll frame deadlines and memory during repeated transitions. Compare against the previous build under matching conditions.
 8. Check all five covers in Light and Dark. Verify the Play glyph, title, artist, time labels and preview notice remain readable. Check Favorite and Queue with each accent and confirm that TalkBack exposes no playback or seek action.
+
+9. In Settings, toggle Follow system, change Android appearance, turn the switch off and restart the app. Verify the chosen theme and accent. Check that audio and filtering status rows have no action.
+10. Open Privacy, resize across the two-pane threshold, then return using both the visible button and Android Back. With TalkBack and 200% text, check heading order, switch and radio states, keyboard navigation, the last row above the dock and the playlist name field with the keyboard visible.
 
 Compilation of instrumentation sources does not establish runtime behavior. Physical-device visual quality and performance require measurements.

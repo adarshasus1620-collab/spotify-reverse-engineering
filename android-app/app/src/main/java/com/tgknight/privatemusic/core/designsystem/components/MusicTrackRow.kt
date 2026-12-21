@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,10 +30,12 @@ fun MusicTrackRow(
     modifier: Modifier = Modifier,
     subtitle: String = track.artist,
     secondary: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    actionLabel: String? = null,
     trailing: @Composable () -> Unit = { MusicIcon(MusicGlyph.Chevron, Modifier.size(16.dp), secondary) }
 ) {
     val spacing = LocalMusicLayout.current.spacing
-    val action = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick)
+    val lines = if (LocalDensity.current.fontScale > 1.2f) Int.MAX_VALUE else 2
+    val action = if (onClick != null) Modifier.clickable(role = Role.Button, onClickLabel = actionLabel, onClick = onClick)
     else Modifier.semantics(mergeDescendants = true) {}
     Row(
         modifier.fillMaxWidth().heightIn(min = spacing.touchTarget).then(action).padding(vertical = 5.dp),
@@ -43,11 +46,11 @@ fun MusicTrackRow(
         Column(Modifier.weight(1f)) {
             Text(
                 track.title, style = MaterialTheme.typography.titleSmall, color = LocalContentColor.current,
-                maxLines = 2, overflow = TextOverflow.Ellipsis
+                maxLines = lines, overflow = TextOverflow.Ellipsis
             )
             Text(
                 subtitle, style = MaterialTheme.typography.bodyMedium, color = secondary,
-                maxLines = 2, overflow = TextOverflow.Ellipsis
+                maxLines = lines, overflow = TextOverflow.Ellipsis
             )
         }
         trailing()

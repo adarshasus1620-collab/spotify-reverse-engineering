@@ -46,6 +46,7 @@ import com.tgknight.privatemusic.core.designsystem.adaptive.LocalMusicLayout
 import com.tgknight.privatemusic.core.designsystem.adaptive.WindowWidth
 import com.tgknight.privatemusic.core.designsystem.components.MusicGlyph
 import com.tgknight.privatemusic.core.designsystem.components.MusicIcon
+import com.tgknight.privatemusic.core.designsystem.textAccent
 import com.tgknight.privatemusic.core.model.Playlist
 import com.tgknight.privatemusic.core.model.Track
 import com.tgknight.privatemusic.feature.discovery.CollectionCell
@@ -126,7 +127,8 @@ internal fun LibraryScreen(
                 MenuAction(
                     stringResource(option.label),
                     if (option == view.order) MusicGlyph.Check else MusicGlyph.Sort,
-                    if (option == view.order) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                    if (option == view.order) MaterialTheme.colorScheme.textAccent else MaterialTheme.colorScheme.onSurface,
+                    selected = option == view.order
                 ) {
                     sorting = false
                     change(view.sortedBy(option))

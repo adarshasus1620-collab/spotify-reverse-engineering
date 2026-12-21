@@ -16,16 +16,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.tgknight.privatemusic.R
+import com.tgknight.privatemusic.core.designsystem.textAccent
 import com.tgknight.privatemusic.core.model.Playlist
 import com.tgknight.privatemusic.domain.library.PlaylistRules
 import com.tgknight.privatemusic.feature.discovery.CollectionDialog
@@ -72,7 +75,7 @@ internal fun PlaylistDialog(
     CollectionDialog({ if (!state.saving) onChange(null) }) {
         Text(
             stringResource(if (target == null) R.string.playlist_new else R.string.playlist_delete),
-            Modifier.padding(bottom = 16.dp), style = MaterialTheme.typography.titleLarge
+            Modifier.padding(bottom = 16.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge
         )
         if (target == null) {
             val label = stringResource(R.string.playlist_name)
@@ -85,11 +88,11 @@ internal fun PlaylistDialog(
                 cursorBrush = SolidColor(colors.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (!state.saving) onConfirm() }),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                modifier = Modifier.fillMaxWidth()
                     .background(colors.surfaceVariant, RoundedCornerShape(14.dp))
-                    .padding(14.dp).semantics { contentDescription = label },
+                    .semantics { contentDescription = label },
                 decorationBox = { editor ->
-                    Box {
+                    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(14.dp), contentAlignment = Alignment.CenterStart) {
                         if (state.name.isEmpty()) Text(label, color = colors.onSurfaceVariant)
                         editor()
                     }
@@ -112,7 +115,7 @@ internal fun PlaylistDialog(
                 Text(stringResource(android.R.string.cancel), color = colors.onSurfaceVariant)
             }
             TextButton(onConfirm, enabled = !state.saving) {
-                Text(stringResource(action), color = if (target == null) colors.primary else colors.error)
+                Text(stringResource(action), color = if (target == null) colors.textAccent else colors.error)
             }
         }
     }

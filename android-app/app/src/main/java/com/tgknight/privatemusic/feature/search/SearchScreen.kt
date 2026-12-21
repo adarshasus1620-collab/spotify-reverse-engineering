@@ -203,6 +203,10 @@ private fun BrowseTile(label: String, track: Track, onClick: () -> Unit) {
         Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
             listOf(base, base.copy(alpha = 0.68f), Color.Transparent)
         )))
+        // Protect wrapped labels even where the artwork is nearly white.
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+            listOf(Color.Black.copy(alpha = 0.60f), Color.Black.copy(alpha = 0.10f))
+        )))
         Text(
             label, Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(12.dp),
             color = Color.White, style = MaterialTheme.typography.titleMedium

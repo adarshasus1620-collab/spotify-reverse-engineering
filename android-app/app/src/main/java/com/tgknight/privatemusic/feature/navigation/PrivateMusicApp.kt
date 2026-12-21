@@ -33,7 +33,6 @@ import com.tgknight.privatemusic.feature.library.PlaylistDialogState
 import com.tgknight.privatemusic.feature.player.PlayerScreen
 import com.tgknight.privatemusic.feature.player.PlayerTransitionHost
 import com.tgknight.privatemusic.feature.search.SearchScreen
-import com.tgknight.privatemusic.feature.settings.PrivacyScreen
 import com.tgknight.privatemusic.feature.settings.SettingsScreen
 
 @Composable
@@ -140,16 +139,14 @@ fun PrivateMusicApp(appViewModel: AppViewModel, onDarkThemeChanged: (Boolean) ->
                             }
                         }
                         AppDestination.Player, AppDestination.Queue -> Unit // Handled by the full-window overlay.
-                        AppDestination.Settings -> SettingsScreen(
+                        AppDestination.Settings, AppDestination.Privacy -> SettingsScreen(
                             padding = contentPadding,
                             preferences = state.preferences,
                             onThemeMode = appViewModel::setThemeMode,
                             onAccentColor = appViewModel::setAccentColor,
+                            privacyOpen = destination == AppDestination.Privacy,
+                            onBack = appViewModel::goBack,
                             onNavigate = appViewModel::navigate
-                        )
-                        AppDestination.Privacy -> PrivacyScreen(
-                            padding = contentPadding,
-                            onBack = appViewModel::goBack
                         )
                     }
                 }

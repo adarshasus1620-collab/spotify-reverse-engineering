@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -97,14 +98,19 @@ internal fun FilterStrip(
                     .selectable(active, role = Role.Tab) { onSelect(kind) },
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    stringResource(kind.label),
+                Row(
                     Modifier.background(fill.value, CircleShape)
                         .border(0.75.dp, colors.onSurface.copy(alpha = 0.10f), CircleShape)
                         .padding(horizontal = 16.dp, vertical = 8.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (active) colors.onPrimary else colors.onSurface
-                )
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (active) MusicIcon(MusicGlyph.Check, Modifier.size(15.dp), colors.onPrimary)
+                    Text(
+                        stringResource(kind.label), style = MaterialTheme.typography.bodySmall,
+                        color = if (active) colors.onPrimary else colors.onSurface
+                    )
+                }
             }
         }
     }
@@ -157,6 +163,7 @@ internal fun CollectionCell(
         else -> trackCount(entry.playlist?.trackIds?.size ?: entry.tracks.size)
     }
     val artist = entry.kind == CollectionKind.ARTISTS
+    val largeText = LocalDensity.current.fontScale > 1.2f
     val shape = RoundedCornerShape(12.dp)
     val selection = if (selected) Modifier.background(colors.primary.copy(alpha = 0.14f), shape)
         .border(1.dp, colors.primary, shape) else Modifier
@@ -166,11 +173,11 @@ internal fun CollectionCell(
         Column {
             Text(
                 entry.name, style = if (grid) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall,
-                maxLines = if (grid) 1 else 2, overflow = TextOverflow.Ellipsis
+                maxLines = if (largeText) Int.MAX_VALUE else if (grid) 1 else 2, overflow = TextOverflow.Ellipsis
             )
             Text(
                 subtitle, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
-                maxLines = 1, overflow = TextOverflow.Ellipsis
+                maxLines = if (largeText) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -227,10 +234,13 @@ internal fun MenuAction(
     label: String,
     glyph: MusicGlyph,
     color: Color = MaterialTheme.colorScheme.onSurface,
+    selected: Boolean? = null,
     onClick: () -> Unit
 ) {
+    val action = if (selected == null) Modifier.clickable(role = Role.Button, onClick = onClick)
+    else Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 50.dp).clickable(role = Role.Button, onClick = onClick),
+        Modifier.fillMaxWidth().heightIn(min = 50.dp).then(action),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

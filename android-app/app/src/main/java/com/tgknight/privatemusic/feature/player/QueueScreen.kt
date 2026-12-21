@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.tgknight.privatemusic.R
@@ -76,6 +77,8 @@ internal fun QueueScreen(
                     )
                     MusicTrackRow(
                         selected, onClick = onClose, secondary = secondary,
+                        modifier = Modifier.semantics { this.selected = true },
+                        actionLabel = stringResource(R.string.close_queue),
                         subtitle = stringResource(R.string.track_metadata, selected.artist, selected.durationLabel())
                     ) {
                         MusicIcon(MusicGlyph.Check, tint = Color.White)

@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -48,6 +49,7 @@ import com.tgknight.privatemusic.core.designsystem.MusicMotion
 import com.tgknight.privatemusic.core.designsystem.components.MusicGlyph
 import com.tgknight.privatemusic.core.designsystem.components.MusicIcon
 import com.tgknight.privatemusic.core.designsystem.dockAccent
+import com.tgknight.privatemusic.core.designsystem.textAccent
 import com.tgknight.privatemusic.core.designsystem.glass.LiquidGlassSurface
 import com.tgknight.privatemusic.core.navigation.AppDestination
 
@@ -121,7 +123,9 @@ private fun NavigationItem(
             scaleY = scale.value
         }, tint)
         Text(
-            label, color = tint, style = MaterialTheme.typography.labelSmall,
+            label, color = if (selected == true) colors.textAccent else colors.onSurface,
+            fontWeight = if (selected == true) FontWeight.Bold else FontWeight.Medium,
+            style = MaterialTheme.typography.labelSmall,
             fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.Center
         )
     }

@@ -84,8 +84,9 @@ internal fun HomeScreen(
             content >= 240.dp * scale -> 2
             else -> 1
         }
-        val featured = ((content - spacing.artworkGap) / 2).coerceIn(136.dp, 238.dp)
-        val small = (content / 3).coerceIn(102.dp, 160.dp)
+        val largeText = scale > 1.2f
+        val featured = ((content - spacing.artworkGap) / 2).coerceIn(minOf(136.dp * scale, 238.dp), 238.dp)
+        val small = (content / 3).coerceIn(minOf(102.dp * scale, 160.dp), 160.dp)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
             item("welcome") {
                 Column(inset) {
@@ -139,17 +140,17 @@ internal fun HomeScreen(
                             CoverArtwork(track, Modifier.matchParentSize(), 0.dp)
                             Column(
                                 Modifier.fillMaxWidth().background(Brush.verticalGradient(
-                                    0f to Color.Transparent, 0.52f to Color.Black.copy(alpha = 0.55f),
+                                    0f to Color.Transparent, 0.28f to Color.Black.copy(alpha = 0.60f),
                                     1f to Color.Black.copy(alpha = 0.86f)
                                 )).padding(start = 12.dp, end = 10.dp, top = 32.dp, bottom = 10.dp)
                             ) {
                                 Text(
                                     track.album, style = MaterialTheme.typography.titleMedium, color = Color.White,
-                                    maxLines = 2, overflow = TextOverflow.Ellipsis
+                                    maxLines = if (largeText) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     track.artist, style = MaterialTheme.typography.bodySmall, color = Color.White,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                                    maxLines = if (largeText) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -171,7 +172,7 @@ internal fun HomeScreen(
                                 CollectionArtwork(tracks, Modifier.fillMaxWidth().aspectRatio(1f))
                                 Text(
                                     playlist.name, Modifier.padding(top = 5.dp), style = MaterialTheme.typography.labelLarge,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                                    maxLines = if (largeText) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis
                                 )
                                 Text(trackCount(playlist.trackIds.size), style = MaterialTheme.typography.bodySmall)
                             }
@@ -195,7 +196,7 @@ internal fun HomeScreen(
                             CoverArtwork(track, Modifier.size(small), small / 2)
                             Text(
                                 track.artist, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis
+                                maxLines = if (largeText) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
