@@ -1,0 +1,41 @@
+# PrivateMusic adaptive navigation
+
+Phase B.1.5 keeps the existing single activity, `AppUiState.backStack` and selected preview track. The sidebar and compact controls issue the same tab actions. A sidebar playlist shortcut creates the path Library → Playlist Details in one state update. Privacy highlights Settings. Player and Queue retain their browsing origin.
+
+## Layout and state
+
+- `AdaptiveLayoutPolicy` chooses a sidebar at 840 dp of usable width and 480 dp of usable height. It keeps its playlist shortcuts and session favorites.
+- Home, Search, Your Library, Settings and Create appear in that order. Only the first four are destinations. Create opens the existing validated playlist dialog and preserves the current tab.
+- In windows without a sidebar the mini-player sits above a full-width glass bar, with equal columns and text below each icon. Both surfaces share the same margins and a 760 dp width limit. Short windows use smaller vertical spacing. Labels can wrap. The row scrolls when text scaling or a narrow window would otherwise compromise touch targets.
+- Safe drawing insets apply once at the scaffold boundary. Floating controls hide while the software keyboard occupies the bottom inset. Screens use the measured bottom slot plus spacing **inside** their scrollable content. This allows scrolling behind the glass and leaves room for the final item above it.
+- A saveable state holder keeps independent scroll positions using destination keys and playlist IDs. The sidebar retains its own lazy list state across layout switches. Window resizing never submits a navigation action.
+
+## Rendering and behavior
+
+The dock uses a shaped rim, directional reflections, cover color and shadow. On hardware-accelerated API 31+ windows that pass the existing rendering budget, a Compose graphics layer records the scaffold body once per redraw. Each glass background draws its aligned region with a 14 dp blur. The foreground, dock and snackbar stay outside the source. Only the glass backgrounds use blur. No bitmap readback, screenshot storage or physical refraction is involved.
+
+Older and constrained devices skip the source layer and blur. A 98% backing under the translucent finish suppresses sharp text, while the artwork palette supplies a soft color wash. This approximates diffusion without sampling the moving list. Validate both paths over bright artwork and high-contrast text.
+
+The selection lens follows the accent and springs between tab positions, including Search. The indicator mirrors for right-to-left layouts. The mini-player retains its track crossfade. Its disabled transport indicators have no playback action.
+
+## Player and Queue
+
+The full-window player overlays the original browse destination. The underlying layout retains its scroll state and mini artwork anchor. Once fully expanded the host skips drawing the browser. The player and Queue use light system icons over the protected artwork palette and keep controls within safe drawing insets.
+
+Tap the mini-player or drag its artwork or metadata up. Drag the expanded cover or header down to dismiss. Distance and release velocity determine whether the spring completes or returns. A fresh drag interrupts settling. Shared cover movement uses measured root positions and graphics-layer transforms. Reduced motion removes spatial travel, and disabled motion snaps the release. Buttons and Android Back provide alternatives.
+
+The bounded artwork cache supplies both cover sizes. Darkened palette gradients and a radial highlight provide the base diffusion. Eligible hardware also blurs a small cover thumbnail before scaling it. There is no live full-screen blur.
+
+Queue lists the selected preview separately and the other previews in catalog order. It opens beside the player when the adaptive policy permits. Selecting a row returns to Player with the new preview ID. Closing Queue leaves the selection unchanged. Session favorites, track information, selection and navigation are available. Progress, volume, transport, shuffle and repeat are unavailable. There is no audio, persistent play history, automatic advance or queue editing.
+
+## Device verification checklist
+
+1. Scroll to the last row on Home, switch tabs and return. Check the restored position, clearance above the glass and visible content behind it.
+2. Switch rapidly between Library, Search and Settings. Open Privacy, then return. Check selection, color contrast and keyboard focus.
+3. Open a preview from Search, select another track in Queue and minimize. Verify the same artwork, title and artist. Confirm that tapping unavailable transport controls cannot open the content underneath.
+4. Rotate and resize, open and dismiss the keyboard, and switch between gesture and three-button navigation. Repeat with increased font scale and animations disabled.
+5. On an expanded window, open two playlist shortcuts and use Back. Verify the Library parent, session favorites and Settings and Create access.
+6. Interrupt cover expansion and swipe dismissal in both directions. Check contrast from Light mode, short landscape scrolling and the tablet Queue panel.
+7. On the Galaxy A03 Core, check TalkBack, light and dark themes, scroll frame deadlines and memory during repeated transitions. Compare against the previous build under matching conditions.
+
+Compilation of instrumentation sources does not establish runtime behavior. Physical-device visual quality and performance require measurements.
