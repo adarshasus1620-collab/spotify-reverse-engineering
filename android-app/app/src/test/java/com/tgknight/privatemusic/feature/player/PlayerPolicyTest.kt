@@ -13,6 +13,15 @@ import org.junit.Test
 
 class PlayerPolicyTest {
     @Test
+    fun extremeReleaseSpeedsStayBoundedAndInvalidSamplesSettleByDistance() {
+        assertEquals(4f, releaseVelocity(18f), 0f)
+        assertEquals(-4f, releaseVelocity(-27f), 0f)
+        assertEquals(1.3f, releaseVelocity(1.3f), 0f)
+        assertTrue(shouldExpand(0.8f, Float.NaN, wasOpen = true))
+        assertFalse(shouldExpand(0.1f, Float.POSITIVE_INFINITY, wasOpen = false))
+    }
+
+    @Test
     fun glassControlsFitNarrowPanesAndKeepPlayProminent() {
         for (width in listOf(180, 220, 248, 280, 320, 360, 412, 452, 720)) {
             val sizes = transportSizes(width.dp)

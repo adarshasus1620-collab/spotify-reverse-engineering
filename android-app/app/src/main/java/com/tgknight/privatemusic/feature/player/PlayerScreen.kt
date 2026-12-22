@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -149,17 +150,19 @@ private fun PlayerBackdrop(track: Track, light: Boolean, queueOpen: Boolean) {
     val expansion = LocalPlayerExpansion.current
     val palette = (PreviewArtwork.forTrack(track.id) ?: PreviewArtwork.CURRENT).palette
     val motion = LocalMusicMotion.current
+    val quality = LocalGlassQuality.current
     val haze by animateColorAsState(
-        palette.highlight, if (motion == MusicMotion.STANDARD) tween(260) else snap(), label = "ambient light"
+        palette.highlight, if (motion == MusicMotion.STANDARD && quality != GlassQuality.LIGHTWEIGHT) tween(260) else snap(),
+        label = "ambient light"
     )
     val split = LocalMusicLayout.current.player == PlayerLayout.SIDE_BY_SIDE
-    val backdrop = if (queueOpen) {
-        palette.copy(
+    val backdrop = remember(palette, light, queueOpen) {
+        if (queueOpen) palette.copy(
             dominant = lerp(palette.dominant, Color.Black, 0.43f),
             secondary = lerp(palette.dominant, palette.base, 0.62f),
             base = lerp(palette.base, Color.Black, 0.48f)
-        )
-    } else playerPalette(palette, light)
+        ) else playerPalette(palette, light)
+    }
     ArtworkGradientBackground(
         backdrop,
         Modifier.fillMaxSize().graphicsLayer { alpha = expansion?.progress ?: 1f }
@@ -175,18 +178,18 @@ private fun PlayerBackdrop(track: Track, light: Boolean, queueOpen: Boolean) {
                 0f to edge.copy(alpha = 0.42f), 0.24f to Color.Transparent,
                 0.72f to Color.Transparent, 1f to edge.copy(alpha = 0.35f)
             )
-            val reflected = Brush.radialGradient(
+            val reflected = if (queueOpen) null else Brush.radialGradient(
                 listOf(haze.copy(alpha = if (light) 0.13f else 0.12f), haze.copy(alpha = 0f)),
                 center = Offset(size.width * if (split) 0.76f else 0.82f, size.height * 0.85f),
                 radius = size.minDimension * 0.54f
             )
             onDrawBehind {
                 drawRect(glow)
-                if (!queueOpen) drawRect(reflected)
+                if (reflected != null) drawRect(reflected)
                 drawRect(shade)
             }
         })
-        if (supportsDockBlur(Build.VERSION.SDK_INT, LocalGlassQuality.current)) {
+        if (supportsDockBlur(Build.VERSION.SDK_INT, quality)) {
             // Blur a thumbnail before enlarging it. The foreground cover stays sharp.
             CoverArtwork(
                 track,

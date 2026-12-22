@@ -1,6 +1,7 @@
 package com.tgknight.privatemusic.feature.navigation
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -19,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,9 +34,12 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -49,8 +54,8 @@ import com.tgknight.privatemusic.core.designsystem.MusicMotion
 import com.tgknight.privatemusic.core.designsystem.components.MusicGlyph
 import com.tgknight.privatemusic.core.designsystem.components.MusicIcon
 import com.tgknight.privatemusic.core.designsystem.dockAccent
-import com.tgknight.privatemusic.core.designsystem.textAccent
 import com.tgknight.privatemusic.core.designsystem.glass.LiquidGlassSurface
+import com.tgknight.privatemusic.core.designsystem.textAccent
 import com.tgknight.privatemusic.core.navigation.AppDestination
 
 @Composable
@@ -60,11 +65,29 @@ internal fun FloatingTabBar(
     onSelect: (AppDestination) -> Unit,
     onCreate: () -> Unit
 ) {
-    LiquidGlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), floating = true) {
+    val motion = LocalMusicMotion.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val target = navigationTabs.indexOf(active).toFloat()
+    val lead = animateFloatAsState(target, motion.selection, label = "selected destination")
+    val trail = animateFloatAsState(
+        target, if (motion == MusicMotion.STANDARD) spring(0.88f, 260f) else motion.selection,
+        label = "trailing glass edge"
+    )
+    // Both drawing passes follow the same springs without remeasuring the tabs.
+    val lens = remember(lead, trail, motion, rtl, target) {
+        { selectionBounds(target, lead.value, trail.value, motion, rtl) }
+    }
+    LiquidGlassSurface(
+        Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), floating = true,
+        lightPosition = {
+            val bounds = lens()
+            (bounds.start + bounds.end) / (2f * NAVIGATION_SLOTS)
+        }
+    ) {
         BoxWithConstraints(Modifier.padding(4.dp)) {
             val width = navigationWidth(maxWidth, LocalDensity.current.fontScale)
             val overflow = if (width > maxWidth) Modifier.horizontalScroll(rememberScrollState()) else Modifier
-            Row(overflow.width(width).selectableGroup().selectionLens(active), verticalAlignment = Alignment.CenterVertically) {
+            Row(overflow.width(width).selectableGroup().selectionLens(lens), verticalAlignment = Alignment.CenterVertically) {
                 for (tab in navigationTabs) {
                     val selected = active == tab
                     val glyph = when (tab) {
@@ -112,7 +135,7 @@ private fun NavigationItem(
         Modifier.selectable(selected, source, LocalIndication.current, role = Role.Tab, onClick = onClick)
     }
     val colors = MaterialTheme.colorScheme
-    val tint = if (selected == true) colors.dockAccent else colors.onSurface
+    val tint = if (selected == true) colors.lensIcon else colors.onSurface
     Column(
         modifier.clip(RoundedCornerShape(21.dp)).then(action).padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -123,7 +146,7 @@ private fun NavigationItem(
             scaleY = scale.value
         }, tint)
         Text(
-            label, color = if (selected == true) colors.textAccent else colors.onSurface,
+            label, color = if (selected == true) colors.lensLabel else colors.onSurface,
             fontWeight = if (selected == true) FontWeight.Bold else FontWeight.Medium,
             style = MaterialTheme.typography.labelSmall,
             fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.Center
@@ -131,25 +154,57 @@ private fun NavigationItem(
     }
 }
 
+internal val ColorScheme.lensLabel: Color
+    get() = lerp(textAccent, onSurface, 0.68f)
+
+internal val ColorScheme.lensIcon: Color
+    get() = lerp(dockAccent, onSurface, 0.39f)
+
+// Bounds in slots, packed into a Size to keep the animation path allocation-free.
+@JvmInline
+internal value class LensBounds(private val edges: Size) {
+    val start get() = edges.width
+    val end get() = edges.height
+}
+
+internal fun selectionBounds(
+    target: Float,
+    lead: Float,
+    trail: Float,
+    motion: MusicMotion,
+    rtl: Boolean
+): LensBounds {
+    val moving = motion == MusicMotion.STANDARD
+    val front = (if (moving) lead else target).coerceIn(0f, navigationTabs.lastIndex.toFloat())
+    val lag = if (moving) (trail - front).coerceIn(-0.34f, 0.34f) else 0f
+    val start = (front + minOf(lag, 0f)).coerceAtLeast(0f)
+    val end = (front + 1f + maxOf(lag, 0f)).coerceAtMost(navigationTabs.size.toFloat())
+    return LensBounds(if (rtl) Size(NAVIGATION_SLOTS - end, NAVIGATION_SLOTS - start) else Size(start, end))
+}
+
 @Composable
-private fun Modifier.selectionLens(active: MusicTab): Modifier {
+private fun Modifier.selectionLens(bounds: () -> LensBounds): Modifier {
     val accent = MaterialTheme.colorScheme.dockAccent
-    val position = animateFloatAsState(
-        navigationTabs.indexOf(active).toFloat(), LocalMusicMotion.current.selection, label = "selected destination"
-    )
     return drawWithCache {
         val slot = size.width / NAVIGATION_SLOTS
-        val bounds = Size(slot, size.height)
         val corner = CornerRadius(21.dp.toPx())
-        val stroke = Stroke(0.8.dp.toPx())
+        val stroke = Stroke(0.6.dp.toPx())
         val glow = Brush.verticalGradient(
-            listOf(accent.copy(alpha = 0.19f), accent.copy(alpha = 0.08f), accent.copy(alpha = 0.16f))
+            0f to accent.copy(alpha = 0.24f), 0.22f to accent.copy(alpha = 0.10f),
+            0.74f to accent.copy(alpha = 0.055f), 1f to accent.copy(alpha = 0.22f)
+        )
+        val rim = Brush.verticalGradient(
+            0f to Color.White.copy(alpha = 0.32f), 0.27f to accent.copy(alpha = 0.14f),
+            0.66f to accent.copy(alpha = 0.08f), 1f to accent.copy(alpha = 0.34f)
         )
         onDrawBehind {
-            val x = position.value * slot
-            val start = Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - slot - x else x, 0f)
-            drawRoundRect(glow, start, bounds, corner)
-            drawRoundRect(accent.copy(alpha = 0.23f), start, bounds, corner, style = stroke)
+            val lens = bounds()
+            val width = lens.end - lens.start
+            val squeeze = (width - 1f) * 0.14f * size.height
+            val start = Offset(lens.start * slot, squeeze)
+            val area = Size(width * slot, size.height - 2f * squeeze)
+            drawRoundRect(glow, start, area, corner)
+            drawRoundRect(rim, start, area, corner, style = stroke)
         }
     }
 }

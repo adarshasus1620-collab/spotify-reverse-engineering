@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -80,13 +81,16 @@ fun CoverArtwork(
         derivedStateOf { if (edge > 0) sampleFor(edge, lightweight) else 0 }
     }
     // Retain the existing pixels during a resize, but never across track changes.
-    var image by remember(cache, art) {
-        mutableStateOf<ImageBitmap?>(if (art != null && sample > 0) cache.cached(art, sample)?.asImageBitmap() else null)
+    var image by remember(cache, art) { mutableStateOf<ImageBitmap?>(null) }
+    // Paint cache hits in this frame without a coroutine or a placeholder flash.
+    val exact = remember(cache, art, sample) {
+        if (art != null && sample > 0) cache.cached(art, sample)?.asImageBitmap() else null
     }
-    if (art != null && sample > 0) {
+    if (exact != null) {
+        SideEffect { image = exact }
+    } else if (art != null && sample > 0) {
         LaunchedEffect(cache, art, sample) {
-            val exact = cache.cached(art, sample)
-            if (exact == null && image == null) {
+            if (image == null) {
                 // Reuse the visible thumbnail while the player cover decodes.
                 // These are cache lookups only, with no additional decode.
                 var smaller = sample * 2
@@ -95,7 +99,7 @@ fun CoverArtwork(
                     smaller *= 2
                 }
             }
-            image = (exact ?: cache.load(art, sample))?.asImageBitmap()
+            cache.load(art, sample)?.let { image = it.asImageBitmap() }
         }
     }
     Box(
@@ -104,7 +108,7 @@ fun CoverArtwork(
             .background(art?.palette?.dominant ?: Color(track.artworkColor)),
         contentAlignment = Alignment.Center
     ) {
-        val bitmap = image
+        val bitmap = exact ?: image
         if (bitmap != null) {
             Image(bitmap, description, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
         } else {

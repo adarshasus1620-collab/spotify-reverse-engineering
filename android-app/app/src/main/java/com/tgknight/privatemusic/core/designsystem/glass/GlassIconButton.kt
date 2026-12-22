@@ -84,7 +84,10 @@ fun GlassIconButton(
             shape = CircleShape,
             artworkTint = artworkTint,
             selected = isSelected == true || pressed,
-            floating = floatingDiameter != null
+            floating = floatingDiameter != null,
+            lightPosition = {
+                if (motion == MusicMotion.STANDARD) 0.30f + (1f - scale.value) * 4f else 0.30f
+            }
         ) {
             if (floatingDiameter != null) {
                 val accent = MaterialTheme.colorScheme.dockAccent

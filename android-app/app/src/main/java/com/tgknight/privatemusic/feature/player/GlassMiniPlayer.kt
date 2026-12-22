@@ -64,12 +64,18 @@ internal fun GlassMiniPlayer(
     )
     val description = stringResource(R.string.preview_description, track.title, track.artist)
     val openLabel = stringResource(R.string.open_preview)
+    val expansion = LocalPlayerExpansion.current
     LiquidGlassSurface(
         modifier.graphicsLayer {
             scaleX = scale.value
             scaleY = scale.value
         },
         floating = true,
+        lightPosition = {
+            if (motion == MusicMotion.STANDARD) {
+                0.26f + (1f - scale.value) * 8f + (expansion?.progress ?: 0f) * 0.48f
+            } else 0.26f
+        },
         artworkTint = PreviewArtwork.forTrack(track.id)?.palette?.dominant
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -110,7 +116,7 @@ internal fun GlassMiniPlayer(
                                     stringResource(R.string.preview_artist, current.artist),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontSize = 12.sp, lineHeight = 16.sp,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.94f),
                                     maxLines = 1, overflow = TextOverflow.Ellipsis
                                 )
                             }

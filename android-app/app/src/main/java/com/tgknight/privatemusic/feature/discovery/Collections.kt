@@ -29,6 +29,12 @@ internal data class CollectionEntry(
 )
 
 private val catalog = previewTracks.associateBy(Track::id)
+private val albums by lazy { previewTracks.groupBy { it.album to it.artist } }
+private val artists by lazy { previewTracks.groupBy(Track::artist) }
+private val songLabels by lazy { previewTracks.associate { it.id to "${it.title} ${it.artist} ${it.album}" } }
+
+internal fun Playlist.coverTracks(): List<Track> =
+    trackIds.asSequence().mapNotNull(catalog::get).take(4).toList()
 
 // Preserve the stored order. An unknown ID must never resolve to a different song.
 internal fun Playlist.knownTracks(): List<Track> = trackIds.mapNotNull(catalog::get)
@@ -54,7 +60,7 @@ internal fun collectionEntries(
     val term = query.trim()
     fun matches(text: String) = text.contains(term, ignoreCase = true)
     fun songs(source: List<Track>) = source.filter {
-        matches("${it.title} ${it.artist} ${it.album}")
+        term.isEmpty() || matches(songLabels.getValue(it.id))
     }.map { CollectionEntry("song/${it.id}", it.title, CollectionKind.SONGS, listOf(it)) }
 
     return when (kind) {
@@ -64,13 +70,13 @@ internal fun collectionEntries(
         CollectionKind.SONGS -> songs(previewTracks)
         CollectionKind.FAVORITES -> songs(previewTracks.filter { it.id in favorites })
         CollectionKind.PLAYLISTS -> playlists.filter { matches(it.name) }.map {
-            CollectionEntry("playlist/${it.id}", it.name, kind, it.knownTracks().take(4), it)
+            CollectionEntry("playlist/${it.id}", it.name, kind, it.coverTracks(), it)
         }
-        CollectionKind.ALBUMS -> previewTracks.groupBy { it.album to it.artist }
+        CollectionKind.ALBUMS -> albums
             .filterKeys { matches(it.first) }.map { (album, tracks) ->
                 CollectionEntry("album/${tracks.first().id}", album.first, kind, tracks)
             }
-        CollectionKind.ARTISTS -> previewTracks.groupBy(Track::artist)
+        CollectionKind.ARTISTS -> artists
             .filterKeys(::matches).map { (artist, tracks) ->
                 CollectionEntry("artist/$artist", artist, kind, tracks)
             }

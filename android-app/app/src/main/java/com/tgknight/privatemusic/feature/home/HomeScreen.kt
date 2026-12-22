@@ -49,7 +49,7 @@ import com.tgknight.privatemusic.core.model.Track
 import com.tgknight.privatemusic.feature.discovery.CollectionArtwork
 import com.tgknight.privatemusic.feature.discovery.CollectionKind
 import com.tgknight.privatemusic.feature.discovery.ScreenTitle
-import com.tgknight.privatemusic.feature.discovery.knownTracks
+import com.tgknight.privatemusic.feature.discovery.coverTracks
 import com.tgknight.privatemusic.feature.discovery.trackCount
 import java.util.Calendar
 
@@ -87,6 +87,8 @@ internal fun HomeScreen(
         val largeText = scale > 1.2f
         val featured = ((content - spacing.artworkGap) / 2).coerceIn(minOf(136.dp * scale, 238.dp), 238.dp)
         val small = (content / 3).coerceIn(minOf(102.dp * scale, 160.dp), 160.dp)
+        val groups = remember(columns) { shortcuts.chunked(columns) }
+        val artists = remember { previewTracks.distinctBy(Track::artist) }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
             item("welcome") {
                 Column(inset) {
@@ -114,7 +116,7 @@ internal fun HomeScreen(
             }
             item("shortcuts") {
                 Column(inset.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    shortcuts.chunked(columns).forEach { group ->
+                    groups.forEach { group ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             group.forEach { (kind, glyph) ->
                                 QuickLink(kind, glyph, Modifier.weight(1f)) { onCollection(kind) }
@@ -168,7 +170,7 @@ internal fun HomeScreen(
                     ) {
                         items(playlists, key = { it.id }) { playlist ->
                             Column(Modifier.width(small).clickable(role = Role.Button) { onPlaylist(playlist) }) {
-                                val tracks = remember(playlist) { playlist.knownTracks().take(4) }
+                                val tracks = remember(playlist) { playlist.coverTracks() }
                                 CollectionArtwork(tracks, Modifier.fillMaxWidth().aspectRatio(1f))
                                 Text(
                                     playlist.name, Modifier.padding(top = 5.dp), style = MaterialTheme.typography.labelLarge,
@@ -188,7 +190,7 @@ internal fun HomeScreen(
                     contentPadding = PaddingValues(horizontal = margin),
                     horizontalArrangement = Arrangement.spacedBy(spacing.artworkGap)
                 ) {
-                    items(previewTracks.distinctBy(Track::artist), key = { it.artist }) { track ->
+                    items(artists, key = { it.artist }) { track ->
                         Column(
                             Modifier.width(small).clickable(role = Role.Button) { onTrackSelected(track) },
                             horizontalAlignment = Alignment.CenterHorizontally

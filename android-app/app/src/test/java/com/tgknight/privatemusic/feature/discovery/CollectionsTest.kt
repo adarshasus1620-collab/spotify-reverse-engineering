@@ -18,6 +18,26 @@ class CollectionsTest {
         collectionEntries(kind, playlists, emptySet(), query)
 
     @Test
+    fun mosaicSkipsMissingIdsAndStopsAfterFourCovers() {
+        val ids = listOf("unknown", "preview-4", "preview-2", "gone", "preview-1", "preview-5", "preview-3")
+        val playlist = older.copy(trackIds = ids)
+        assertEquals(listOf("preview-4", "preview-2", "preview-1", "preview-5"), playlist.coverTracks().map { it.id })
+        assertEquals(5, playlist.knownTracks().size)
+        assertEquals(ids, playlist.trackIds)
+    }
+
+    @Test
+    fun cachedGroupsStayCompleteAfterAlternatingQueries() {
+        for (kind in listOf(CollectionKind.ALBUMS, CollectionKind.ARTISTS)) {
+            val all = results(kind)
+            val first = all.first()
+            assertEquals(listOf(first), results(kind, first.name.uppercase()))
+            assertTrue(results(kind, "nonexistent").isEmpty())
+            assertEquals(all, results(kind))
+        }
+    }
+
+    @Test
     fun songSearchKeepsTrimmedCaseInsensitiveAndCrossFieldMatching() {
         for (query in listOf("  qUiet  ", "MIRA", "open water", "current mira")) {
             assertEquals(listOf(previewTracks.first()), results(CollectionKind.SONGS, query).flatMap { it.tracks })

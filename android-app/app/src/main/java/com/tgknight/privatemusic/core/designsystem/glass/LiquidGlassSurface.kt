@@ -14,10 +14,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.tgknight.privatemusic.core.designsystem.GlassQuality
@@ -31,13 +33,26 @@ fun LiquidGlassSurface(
     artworkTint: Color? = null,
     selected: Boolean = false,
     floating: Boolean = false,
+    lightPosition: () -> Float = { 0.27f },
     content: @Composable BoxScope.() -> Unit
 ) {
     val tokens = LocalGlassTokens.current
     val simple = LocalGlassQuality.current == GlassQuality.LIGHTWEIGHT
     val outline = shape ?: RoundedCornerShape(if (floating) 39 else tokens.capsuleRadiusPercent)
     if (floating) {
-        DockGlass(modifier, outline, artworkTint, simple, content)
+        DockGlass(modifier, outline, shape == null, artworkTint, lightPosition, content)
+        return
+    }
+    if (outline == CircleShape) {
+        val dark = tokens.tint.luminance() < 0.5f
+        val body = if (artworkTint == null) tokens.tint else {
+            artworkTint.copy(alpha = 0.14f).compositeOver(tokens.tint)
+        }
+        val fill = if (selected) tokens.selection.compositeOver(body) else body
+        Box(
+            modifier.clip(outline).background(fill).opticalFinish(outline, dark, lightPosition),
+            content = content
+        )
         return
     }
     val fill = remember(tokens, simple, artworkTint, selected) {
@@ -61,75 +76,71 @@ fun LiquidGlassSurface(
     Box(modifier.clip(outline).background(fill).border(tokens.edgeWidth, rim, outline), content = content)
 }
 
+internal data class DockAppearance(
+    val base: Color,
+    val transmission: Float,
+    val edgeTransmission: Float,
+    val reflectionMix: Float,
+    val guard: Color
+)
+
+internal fun dockAppearance(dark: Boolean, sampled: Boolean): DockAppearance {
+    // Only clamp the luminance extremes behind the controls. Darken and Lighten
+    // leave already-readable pixels unchanged, without a CPU brightness readback.
+    val guard = if (dark) Color(0xFF31343B).copy(alpha = 0.77f)
+        else Color(0xFFF3F5FC).copy(alpha = 0.8f)
+    val base = if (dark) Color(0xFF343944) else Color(0xFFF7F9FF)
+    return if (sampled) DockAppearance(base, if (dark) 0.69f else 0.64f, 0.91f, 0.035f, guard)
+    else DockAppearance(base, 0.45f, 0.76f, 0f, guard)
+}
+
 @Composable
 private fun DockGlass(
     modifier: Modifier,
     shape: Shape,
+    mini: Boolean,
     artworkTint: Color?,
-    simple: Boolean,
+    light: () -> Float,
     content: @Composable BoxScope.() -> Unit
 ) {
     val backdrop = LocalDockBackdrop.current
-    val tokens = LocalGlassTokens.current
     val ground = MaterialTheme.colorScheme.background
-    val dark = ground == Color.Black
-    val search = shape == CircleShape
-    val rim = remember(dark) {
-        val glint = Color.White.copy(alpha = if (dark) 0.32f else 0.95f)
-        val shade = Color.Black.copy(alpha = if (dark) 0.08f else 0.18f)
-        Brush.linearGradient(
-            0f to glint, 0.31f to shade, 0.64f to glint.copy(alpha = 0.16f),
-            0.82f to shade, 1f to glint
-        )
-    }
-
-    // Block a second, sharp copy of the list below the diffused one. On the
-    // lightweight path the undercoat limits raw contrast to at most 2%.
-    val backing = ground.copy(alpha = if (backdrop == null) 0.98f else 1f)
+    val dark = ground.luminance() < 0.5f
+    val appearance = remember(dark, backdrop != null) { dockAppearance(dark, backdrop != null) }
+    val highlight = sampledLight(backdrop?.plan?.lightHz ?: 0, light)
+    // Only the processed body may reach the lens. The undercoat protects against
+    // sharp text on the first layout, on a resize or after a rendering failure.
     Box(
-        modifier.shadow(if (simple) 3.dp else 7.dp, shape, clip = false)
-            .clip(shape).background(backing).border(tokens.edgeWidth, rim, shape)
-            .pointerInput(Unit) {} // Shield gaps and disabled buttons from taps on the list.
+        modifier.shadow(3.dp, shape, clip = false).clip(shape).background(ground)
+            .pointerInput(Unit) {}
     ) {
-        backdrop?.Diffusion(Modifier.matchParentSize())
+        backdrop?.Diffusion(Modifier.matchParentSize(), mini)
         Box(
-            Modifier.matchParentSize().drawWithCache {
-                val glass = when {
-                    !dark -> Color(0xFFF5F6FA)
-                    search -> Color(0xFF4B4B4F)
-                    artworkTint != null -> Color(0xFF35373B)
-                    else -> Color(0xFF242427)
-                }
-                val body = glass.copy(alpha = if (dark) 0.83f else 0.88f)
-                val white = Color.White
-                val fill = Brush.verticalGradient(
-                    0f to white.copy(alpha = 0.22f).compositeOver(body),
-                    0.16f to white.copy(alpha = 0.035f).compositeOver(body),
-                    0.49f to body,
-                    0.82f to body,
-                    1f to white.copy(alpha = 0.14f).compositeOver(body)
-                )
-                val reflection = Brush.horizontalGradient(
-                    0f to white.copy(alpha = 0.10f),
-                    0.14f to Color.Transparent,
-                    0.48f to Color.Transparent,
-                    0.7f to white.copy(alpha = if (artworkTint == null) 0.035f else 0.11f),
-                    0.95f to Color.Transparent,
-                    1f to white.copy(alpha = 0.08f)
-                )
-                val pool = artworkTint?.let {
-                    Brush.radialGradient(
-                        listOf(it.copy(alpha = if (dark) 0.33f else 0.13f), it.copy(alpha = 0f)),
-                        center = Offset(size.width * 0.23f, size.height * 0.8f),
-                        radius = size.width * 0.46f
+            Modifier.matchParentSize()
+                .reflection(if (mini) LocalReflection.current else null, false, appearance.reflectionMix, highlight)
+                .drawWithCache {
+                    val face = appearance.base.copy(alpha = 1f - appearance.transmission)
+                    val edge = appearance.base.copy(alpha = 1f - appearance.edgeTransmission)
+                    val wash = Brush.verticalGradient(0f to edge, 0.16f to face, 0.83f to face, 1f to edge)
+                    val guard = appearance.guard
+                    val clear = guard.copy(alpha = 0f)
+                    val protection = Brush.verticalGradient(
+                        0f to clear, 0.15f to guard, 0.86f to guard, 1f to clear
                     )
+                    val pool = artworkTint?.let {
+                        Brush.radialGradient(
+                            listOf(it.copy(alpha = 0.065f), it.copy(alpha = 0f)),
+                            center = Offset(size.width * 0.14f, size.height * 0.85f),
+                            radius = (size.width * 0.43f).coerceAtLeast(1f)
+                        )
+                    }
+                    onDrawBehind {
+                        drawRect(wash)
+                        if (pool != null) drawRect(pool)
+                        drawRect(protection, blendMode = if (dark) BlendMode.Darken else BlendMode.Lighten)
+                    }
                 }
-                onDrawBehind {
-                    drawRect(fill)
-                    if (pool != null) drawRect(pool)
-                    drawRect(reflection)
-                }
-            }
+                .opticalFinish(shape, dark, highlight)
         )
         content()
     }

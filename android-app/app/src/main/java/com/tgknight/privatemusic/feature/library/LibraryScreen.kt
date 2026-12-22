@@ -108,9 +108,10 @@ internal fun LibraryScreen(
     val spacing = layout.spacing
     val kind = view.kind
     val playlistMode = kind == CollectionKind.PLAYLISTS
-    val entries = remember(kind, playlists, favorites, view.order) {
-        collectionEntries(kind, playlists, favorites).ordered(view.order)
+    val collection = remember(kind, playlists, favorites) {
+        collectionEntries(kind, playlists, favorites)
     }
+    val entries = remember(collection, view.order) { collection.ordered(view.order) }
     var sorting by rememberSaveable { mutableStateOf(false) }
     var menuKey by rememberSaveable { mutableStateOf<String?>(null) }
     val scroll = rememberLazyGridState()

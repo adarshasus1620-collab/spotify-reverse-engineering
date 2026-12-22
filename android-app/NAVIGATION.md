@@ -14,7 +14,7 @@ Phase B.1.5 keeps the existing single activity, `AppUiState.backStack` and selec
 
 The dock uses a shaped rim, directional reflections, cover color and shadow. On hardware-accelerated API 31+ windows that pass the existing rendering budget, a Compose graphics layer records the scaffold body once per redraw. Each glass background draws its aligned region with a 14 dp blur. The foreground, dock and snackbar stay outside the source. Only the glass backgrounds use blur. No bitmap readback, screenshot storage or physical refraction is involved.
 
-Older and constrained devices skip the source layer and blur. A 98% backing under the translucent finish suppresses sharp text, while the artwork palette supplies a soft color wash. This approximates diffusion without sampling the moving list. Validate both paths over bright artwork and high-contrast text.
+The dock fades the scrolling layer to the theme background from 16 dp above the dock to 26 dp inside it. This covers the gap between the mini-player and tabs, including when text grows. A pointer shield keeps taps in the gap from opening covered rows. Each lens uses an opaque undercoat beneath its translucent finish so only the diffused source can show through. Older and constrained devices skip the source layer and blur and use the artwork palette for a soft color wash. Validate both paths over bright artwork and high-contrast text.
 
 The selection lens follows the accent and springs between tab positions, including Search. The indicator mirrors for right-to-left layouts. The mini-player retains its track crossfade. Its disabled transport indicators have no playback action.
 
@@ -51,5 +51,7 @@ Queue lists the selected preview separately and the other previews in catalog or
 
 9. In Settings, toggle Follow system, change Android appearance, turn the switch off and restart the app. Verify the chosen theme and accent. Check that audio and filtering status rows have no action.
 10. Open Privacy, resize across the two-pane threshold, then return using both the visible button and Android Back. With TalkBack and 200% text, check heading order, switch and radio states, keyboard navigation, the last row above the dock and the playlist name field with the keyboard visible.
+
+11. Scroll high-contrast text behind the dock. Inspect the gap in Light and Dark, then tap in the gap and confirm the list does not open a row. Repeat with large text in short landscape windows.
 
 Compilation of instrumentation sources does not establish runtime behavior. Physical-device visual quality and performance require measurements.

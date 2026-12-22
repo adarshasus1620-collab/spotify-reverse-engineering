@@ -11,7 +11,9 @@ import java.io.IOException
 import java.io.File
 
 class JsonPlaylistDataSource(context: Context) {
-    private val file = File(context.filesDir, "playlists.json")
+    // The first filesDir lookup can create a directory. Keep it on the IO dispatcher.
+    private val app = context.applicationContext
+    private val file by lazy { File(app.filesDir, "playlists.json") }
 
     suspend fun read(): List<Playlist> = withContext(Dispatchers.IO) {
         if (!file.exists()) return@withContext emptyList()

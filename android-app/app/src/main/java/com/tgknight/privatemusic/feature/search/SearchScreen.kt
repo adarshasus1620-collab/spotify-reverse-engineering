@@ -77,7 +77,10 @@ internal fun SearchScreen(
         if (browse) emptyList() else collectionEntries(filter, playlists, emptySet(), query)
     }
     val top = if (filter == CollectionKind.ALL && !browse) results.firstOrNull() else null
-    val groups = remember(results, top) { results.drop(if (top == null) 0 else 1).groupBy { it.kind } }
+    val groups = remember(results, top) {
+        val rest = if (top == null) results else results.subList(1, results.size)
+        rest.groupBy { it.kind }
+    }
 
     fun selectFilter(value: CollectionKind) {
         focus.clearFocus()

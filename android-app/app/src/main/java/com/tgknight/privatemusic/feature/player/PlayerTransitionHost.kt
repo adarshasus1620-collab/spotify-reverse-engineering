@@ -39,10 +39,13 @@ internal val LocalPlayerExpansion = compositionLocalOf<PlayerExpansion?> { null 
 
 internal data class CoverBounds(val origin: Offset, val edge: Float)
 
+internal fun releaseVelocity(velocity: Float): Float =
+    if (velocity.isFinite()) velocity.coerceIn(-4f, 4f) else 0f
+
 // The threshold is fractional so release behavior scales with available height.
 // Project a short velocity window to allow a deliberate, quick flick.
 internal fun shouldExpand(progress: Float, velocity: Float, wasOpen: Boolean): Boolean {
-    val projected = progress + velocity.coerceIn(-4f, 4f) * 0.14f
+    val projected = progress + releaseVelocity(velocity) * 0.14f
     return projected >= if (wasOpen) 0.72f else 0.28f
 }
 
@@ -74,7 +77,9 @@ internal class PlayerExpansion(
             return
         }
         animation = scope.launch {
-            animate(progress, end, initialVelocity = velocity, animationSpec = motion.miniPlayer) { value, _ ->
+            // Use the same velocity bound as release projection. A fast flick on
+            // a short window must not jump through the rest of the shared path.
+            animate(progress, end, initialVelocity = releaseVelocity(velocity), animationSpec = motion.miniPlayer) { value, _ ->
                 progress = value.coerceIn(0f, 1f)
             }
             progress = end
@@ -93,6 +98,7 @@ internal fun PlayerTransitionHost(
     val expansion = remember { PlayerExpansion(scope, open) }
     val motion = LocalMusicMotion.current
     val visible by remember { derivedStateOf { expansion.progress > 0f } }
+    val covered = remember { derivedStateOf { expansion.progress == 1f } }
     val focus = LocalFocusManager.current
     LaunchedEffect(open, motion) {
         if (open) focus.clearFocus()
@@ -109,7 +115,7 @@ internal fun PlayerTransitionHost(
             // underlying draw pass once the opaque player fills the window.
             Box(
                 Modifier.fillMaxSize().then(if (open || visible) Modifier.clearAndSetSemantics {} else Modifier)
-                    .drawWithContent { if (expansion.progress < 1f) drawContent() }
+                    .drawWithContent { if (!covered.value) drawContent() }
             ) { browsing() }
             if (open || visible) {
                 Box(Modifier.fillMaxSize().pointerInput(Unit) {}) { player() }
@@ -144,6 +150,7 @@ internal fun Modifier.playerDrag(enabled: Boolean = true): Modifier {
 internal fun Modifier.coverAnchor(mini: Boolean): Modifier {
     val expansion = LocalPlayerExpansion.current ?: return this
     val spatial = LocalMusicMotion.current == MusicMotion.STANDARD
+    val hidden = remember(expansion) { derivedStateOf { expansion.progress > 0f } }
     val anchor = onGloballyPositioned {
         val bounds = CoverBounds(it.positionInRoot(), it.size.width.toFloat())
         if (mini) expansion.mini = bounds else expansion.destination = bounds
@@ -151,7 +158,7 @@ internal fun Modifier.coverAnchor(mini: Boolean): Modifier {
     // During spatial travel the enlarged layer owns the artwork, including
     // the first few pixels of the drag, so there is no duplicate thumbnail.
     return if (mini && spatial) anchor.graphicsLayer {
-        alpha = if (expansion.progress > 0f) 0f else 1f
+        alpha = if (hidden.value) 0f else 1f
     } else anchor
 }
 

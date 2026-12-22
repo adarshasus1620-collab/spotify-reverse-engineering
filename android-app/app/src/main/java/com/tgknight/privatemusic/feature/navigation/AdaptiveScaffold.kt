@@ -27,11 +27,19 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -40,9 +48,12 @@ import androidx.compose.ui.unit.dp
 import com.tgknight.privatemusic.core.designsystem.LocalMusicMotion
 import com.tgknight.privatemusic.core.designsystem.adaptive.LocalMusicLayout
 import com.tgknight.privatemusic.core.designsystem.adaptive.NavigationLayout
+import com.tgknight.privatemusic.core.designsystem.glass.DockTier
 import com.tgknight.privatemusic.core.designsystem.glass.LocalDockBackdrop
+import com.tgknight.privatemusic.core.designsystem.glass.LocalReflection
 import com.tgknight.privatemusic.core.designsystem.glass.dockSource
 import com.tgknight.privatemusic.core.designsystem.glass.rememberDockBackdrop
+import com.tgknight.privatemusic.core.designsystem.glass.rememberReflection
 import com.tgknight.privatemusic.core.model.Track
 import com.tgknight.privatemusic.core.navigation.AppDestination
 import com.tgknight.privatemusic.feature.player.GlassMiniPlayer
@@ -67,7 +78,7 @@ internal fun AdaptiveScaffold(
     val ime = WindowInsets.ime
     val density = LocalDensity.current
     val typing by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
-    val backdrop = rememberDockBackdrop()
+    val backdrop = rememberDockBackdrop(visible = !typing)
 
     // Safe drawing includes the IME, cutout and system bars. Consume them once, outside
     // the scaffold. The measured bottom slot is then only the floating controls.
@@ -78,7 +89,12 @@ internal fun AdaptiveScaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (!typing) {
-                CompositionLocalProvider(LocalDockBackdrop provides backdrop) {
+                CompositionLocalProvider(
+                    LocalDockBackdrop provides backdrop,
+                    LocalReflection provides if (backdrop?.plan?.tier == DockTier.ADVANCED) {
+                        rememberReflection(state.selectedPreviewTrack.id)
+                    } else null
+                ) {
                     FloatingControls(state.selectedPreviewTrack, state.activeTab, sidebar, onSelect, onOpen, onCreate)
                 }
             }
@@ -134,19 +150,37 @@ internal fun FloatingControls(
     onCreate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    BoxWithConstraints(
-        modifier.fillMaxWidth(),
-        contentAlignment = Alignment.BottomCenter
-    ) {
+    val ground = MaterialTheme.colorScheme.background
+    var miniHeight by remember { mutableIntStateOf(0) }
+    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
         val edge = (maxWidth * 0.034f).coerceIn(8.dp, 20.dp)
         val metrics = dockMetrics(maxWidth - edge * 2, maxHeight)
         val gap = if (metrics.compact) 4.dp else 7.dp
         Column(
             Modifier.padding(horizontal = edge, vertical = gap).widthIn(max = 760.dp).fillMaxWidth()
+                .drawWithCache {
+                    // Cover only the gap and adjacent rounded corners. The source
+                    // lives on the scaffold body, outside this overlay.
+                    val start = miniHeight.toFloat()
+                    if (sidebar || start == 0f) return@drawWithCache onDrawBehind {}
+                    val fade = 18.dp.toPx()
+                    val end = start + gap.toPx()
+                    val depth = end - start + 2 * fade
+                    val clear = ground.copy(alpha = 0f)
+                    val mask = Brush.verticalGradient(
+                        0f to clear, fade / depth to ground, 1f - fade / depth to ground, 1f to clear,
+                        startY = start - fade, endY = end + fade
+                    )
+                    onDrawBehind { drawRect(mask, Offset(0f, start - fade), Size(size.width, depth)) }
+                }
+                .pointerInput(Unit) {} // No click-through to a covered row between the controls.
                 .semantics { isTraversalGroup = true },
             verticalArrangement = Arrangement.spacedBy(gap)
         ) {
-            GlassMiniPlayer(track, onOpen, Modifier.fillMaxWidth(), height = metrics.miniHeight)
+            GlassMiniPlayer(
+                track, onOpen, Modifier.fillMaxWidth().onSizeChanged { miniHeight = it.height },
+                height = metrics.miniHeight
+            )
             if (!sidebar) FloatingTabBar(active, metrics.barHeight, onSelect, onCreate)
         }
     }
