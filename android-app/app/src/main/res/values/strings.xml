@@ -44,7 +44,6 @@
     <string name="playlist_deleting">Deleting…</string>
     <string name="playlist_delete_error">Couldn’t delete the playlist. Try again.</string>
     <string name="playlist_deleted">Playlist deleted.</string>
-    <string name="playlist_load_error">Couldn’t load playlists. Reopen the app to try again.</string>
     <string name="playlist_add_error">Couldn’t update this playlist. Try again.</string>
     <string name="greeting_morning">Good morning</string>
     <string name="greeting_afternoon">Good afternoon</string>
@@ -87,4 +86,18 @@
     </plurals>
     <string name="preferences_load_error">Couldn’t read settings. Reopen the app to try again.</string>
     <string name="preferences_save_error">Couldn’t save settings. Try again.</string>
+    <string name="storage_restore">Restore</string>
+    <string name="storage_retry">Retry</string>
+    <string name="storage_recovered">Playlists restored from a local copy. Recent changes may be missing.</string>
+    <string name="storage_candidate">A local playlist copy is available. Restore it? It may include unfinished changes.</string>
+    <string name="storage_empty_candidate">The recovery copy has no playlists. Restore an empty library? Damaged files will be kept.</string>
+    <string name="storage_full">Storage is full. Free some space and try again.</string>
+    <string name="storage_corrupt">Playlist data is damaged. The original files have been kept. Changes are paused.</string>
+    <string name="storage_unsupported">This playlist format needs a compatible version of PrivateMusic. Files have been kept.</string>
+    <string name="storage_limit">A playlist or recovery storage limit was reached. Files have been kept.</string>
+    <string name="storage_conflict">Playlist copies conflict. Changes are paused to protect your data.</string>
+    <string name="storage_uncertain">The save could not be confirmed. Reload and check your playlists before trying again.</string>
+    <string name="storage_inaccessible">Private storage is unavailable. Playlist changes are paused.</string>
+    <string name="storage_invalid">Check the playlist name and track information.</string>
+    <string name="storage_write_failed">Couldn’t save playlist changes. Please try again.</string>
 </resources>

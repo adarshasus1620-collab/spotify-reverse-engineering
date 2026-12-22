@@ -1,3 +1,5 @@
+<img src="documentation/branding/privatemusic-logo.png" width="112" height="112" alt="PrivateMusic logo">
+
 # PrivateMusic
 
 PrivateMusic is a local-first Android music app in development. The current build lets you explore five bundled preview tracks, search their metadata, manage playlists and try the adaptive player interface. **This build has no audio playback.** It does not connect to Spotify or any other music service.
@@ -16,7 +18,7 @@ The app uses Kotlin, Jetpack Compose and Material 3 in a single Android activity
 
 | Data | Lifetime |
 |---|---|
-| Playlists and track IDs | App-private `playlists.json` |
+| Playlists and track IDs | Versioned app-private `playlists.json` with a previous snapshot |
 | Theme and accent | Preferences DataStore |
 | Favorites and current preview | Session memory. A fresh process starts with default session state. |
 | Preview artwork and metadata | Bundled with the app |
@@ -55,7 +57,7 @@ The package is `com.tgknight.privatemusic`. An in-place update requires compatib
 
 Phase B.1.7 covers the adaptive interface, rendering efficiency and verification. See [verification and device coverage](android-app/UI-VERIFICATION.md), [navigation](android-app/NAVIGATION.md), [discovery](android-app/DISCOVERY.md) and [artwork](android-app/ARTWORK.md).
 
-Phase C is planned for authorized local audio playback with Android Media3, followed by background playback and media controls. Persistent favorites, listening history, shuffle, repeat, audio customization, offline support, recommendations, privacy filtering and optional peer synchronization remain future work.
+Phase C.1 adds [atomic playlist storage, migration and recovery](android-app/STORAGE.md). Legacy arrays are migrated on the first successful change. Device migration acceptance remains pending. Authorized local audio, Media3 and background controls are planned. Persistent favorites, listening history, shuffle, repeat, audio customization, offline support, recommendations, privacy filtering and optional peer synchronization remain future work.
 
 ## Independent research
 

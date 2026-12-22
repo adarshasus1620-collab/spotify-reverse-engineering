@@ -11,6 +11,8 @@ import com.tgknight.privatemusic.feature.navigation.PrivateMusicApp
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Keep the branded starting window out of the Compose content background.
+        setTheme(R.style.Theme_PrivateMusic)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val appViewModel = ViewModelProvider(this)[AppViewModel::class.java]

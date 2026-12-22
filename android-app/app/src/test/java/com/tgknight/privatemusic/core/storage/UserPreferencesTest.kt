@@ -1,6 +1,7 @@
 package com.tgknight.privatemusic.core.storage
 
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.tgknight.privatemusic.domain.settings.AccentColor
@@ -34,6 +35,14 @@ class UserPreferencesTest {
                 assertEquals(UserPreferences(mode, color), values.toUserPreferences())
             }
         }
+    }
+
+    @Test
+    fun unexpectedKeyTypeKeepsIndependentSettingsAndDoesNotRewriteData() {
+        val wrongType = intPreferencesKey("theme_mode")
+        val values = preferencesOf(wrongType to 17, accent to "MINT")
+        assertEquals(UserPreferences(ThemeMode.DARK, AccentColor.MINT), values.toUserPreferences())
+        assertEquals(17, values[wrongType])
     }
 
     @Test

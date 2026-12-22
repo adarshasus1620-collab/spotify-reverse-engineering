@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,10 +20,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import com.tgknight.privatemusic.R
 import com.tgknight.privatemusic.core.designsystem.PrivateMusicTheme
 import com.tgknight.privatemusic.core.designsystem.adaptive.LocalMusicLayout
 import com.tgknight.privatemusic.core.model.Playlist
 import com.tgknight.privatemusic.core.navigation.AppDestination
+import com.tgknight.privatemusic.domain.library.PlaylistStorageState
+import com.tgknight.privatemusic.domain.library.StorageProblem
 import com.tgknight.privatemusic.domain.settings.ThemeMode
 import com.tgknight.privatemusic.feature.discovery.CollectionKind
 import com.tgknight.privatemusic.feature.home.HomeScreen
@@ -50,11 +55,28 @@ fun PrivateMusicApp(appViewModel: AppViewModel, onDarkThemeChanged: (Boolean) ->
         val snackbarHostState = remember { SnackbarHostState() }
         BackHandler(enabled = state.backStack.size > 1) { appViewModel.goBack() }
 
-        val message = state.message?.let { stringResource(it) }
-        LaunchedEffect(message) {
-            message?.let {
-                snackbarHostState.showSnackbar(it)
-                appViewModel.dismissMessage()
+        val storage by appViewModel.storage.collectAsState()
+        val problem = (storage as? PlaylistStorageState.Blocked)?.problem
+        val recover = problem == StorageProblem.RECOVERY_REQUIRED || problem == StorageProblem.EMPTY_RECOVERY
+        val retryPreferences = state.message == R.string.preferences_load_error
+        val message = (problem?.messageId() ?: state.message)?.let { stringResource(it) }
+        val action = when {
+            recover -> stringResource(R.string.storage_restore)
+            problem != null || retryPreferences -> stringResource(R.string.storage_retry)
+            else -> null
+        }
+        val dialogOpen = state.playlistDialog != null
+        LaunchedEffect(message, dialogOpen, problem, state.destination) {
+            if (message != null && !dialogOpen) {
+                val result = snackbarHostState.showSnackbar(
+                    message, actionLabel = action, withDismissAction = action != null,
+                    duration = if (action == null) SnackbarDuration.Short else SnackbarDuration.Long
+                )
+                if (problem == null) appViewModel.dismissMessage()
+                if (result == SnackbarResult.ActionPerformed) {
+                    if (problem != null) appViewModel.retryStorage(recover)
+                    else if (retryPreferences) appViewModel.observePreferences()
+                }
             }
         }
 

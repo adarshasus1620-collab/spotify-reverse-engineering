@@ -5,6 +5,7 @@ import com.tgknight.privatemusic.core.model.Playlist
 import com.tgknight.privatemusic.core.navigation.AppDestination
 import com.tgknight.privatemusic.domain.library.PlaylistRepository
 import com.tgknight.privatemusic.domain.library.PlaylistRules
+import com.tgknight.privatemusic.domain.library.PlaylistStorageState
 import com.tgknight.privatemusic.feature.library.PlaylistDialogState
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
@@ -132,7 +133,10 @@ class PlaylistDialogTest {
         assertTrue(state.value.playlists.isEmpty())
     }
 
-    private class RecordingRepository : PlaylistRepository {
+    private inner class RecordingRepository : PlaylistRepository {
+        override val state = MutableStateFlow<PlaylistStorageState>(PlaylistStorageState.Ready(listOf(playlist), 1))
+        override suspend fun load(): Unit = error("Unexpected read")
+        override suspend fun recoverCandidate(): Unit = error("Unexpected recovery")
         val created = mutableListOf<String>()
         val deleted = mutableListOf<String>()
         var fail = false
@@ -141,16 +145,18 @@ class PlaylistDialogTest {
         override suspend fun create(name: String): Playlist {
             if (fail) throw IOException("Simulated storage failure")
             created.add(name)
-            return Playlist("new", name, createdAtEpochMs = 0L)
+            val createdPlaylist = Playlist("new", name, createdAtEpochMs = 0L)
+            state.value = PlaylistStorageState.Ready(listOf(playlist, createdPlaylist), 2)
+            return createdPlaylist
         }
 
         override suspend fun delete(id: String) {
             deleted.add(id)
             waitForDelete?.await()
+            state.value = PlaylistStorageState.Ready(emptyList(), 2)
             if (fail) throw IOException("Simulated storage failure")
         }
 
         override suspend fun addTrack(playlistId: String, trackId: String) = error("Unexpected add")
-        override suspend fun getAll(): List<Playlist> = error("Unexpected read")
     }
 }

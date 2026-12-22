@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="launch_background">#010119</color>
+
+    <style name="Theme.PrivateMusic.Launch" parent="Theme.PrivateMusic">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+    </style>
 
     <style name="Theme.PrivateMusic" parent="android:Theme.Material.Light.NoActionBar">
         <!-- Match the initial dark surface until DataStore supplies the selected appearance. -->

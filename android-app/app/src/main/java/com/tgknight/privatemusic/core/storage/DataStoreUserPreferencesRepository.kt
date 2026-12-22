@@ -18,8 +18,9 @@ private val ACCENT_COLOR = stringPreferencesKey("accent_color")
 
 internal fun Preferences.toUserPreferences(): UserPreferences {
     val defaults = UserPreferences()
-    val mode = this[THEME_MODE]
-    val accent = this[ACCENT_COLOR]
+    val values = asMap()
+    val mode = values[THEME_MODE] as? String
+    val accent = values[ACCENT_COLOR] as? String
     return UserPreferences(
         themeMode = ThemeMode.entries.firstOrNull { it.name == mode } ?: defaults.themeMode,
         accentColor = AccentColor.entries.firstOrNull { it.name == accent } ?: defaults.accentColor

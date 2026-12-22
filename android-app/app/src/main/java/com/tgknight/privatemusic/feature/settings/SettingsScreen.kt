@@ -1,5 +1,6 @@
 package com.tgknight.privatemusic.feature.settings
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
@@ -87,7 +89,16 @@ private fun PlaybackAndAbout() {
         SettingRow(MusicGlyph.Network, Color(0xFF3753AC), R.string.providers_title, detail = R.string.providers_detail)
     }
     SettingsGroup(R.string.settings_about) {
-        SettingRow(MusicGlyph.Playlist, Color(0xFFC12B54), R.string.app_name, detail = R.string.app_detail)
+        SettingRow(
+            R.string.app_name, detail = R.string.app_detail,
+            leading = {
+                Image(
+                    painterResource(R.drawable.privatemusic_logo),
+                    contentDescription = null, // The adjacent app name already identifies the logo.
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+        )
         SettingsSeparator(rowInset)
         val motion = when (LocalMusicMotion.current) {
             MusicMotion.STANDARD -> R.string.motion_full

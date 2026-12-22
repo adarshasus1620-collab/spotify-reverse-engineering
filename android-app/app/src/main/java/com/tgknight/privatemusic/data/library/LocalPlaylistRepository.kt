@@ -4,49 +4,41 @@ import com.tgknight.privatemusic.core.model.Playlist
 import com.tgknight.privatemusic.core.storage.JsonPlaylistDataSource
 import com.tgknight.privatemusic.domain.library.PlaylistRepository
 import com.tgknight.privatemusic.domain.library.PlaylistRules
-import java.io.IOException
+import com.tgknight.privatemusic.domain.library.StorageException
+import com.tgknight.privatemusic.domain.library.StorageProblem
 import java.util.UUID
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
-class LocalPlaylistRepository(
+internal class LocalPlaylistRepository(
     private val dataSource: JsonPlaylistDataSource
 ) : PlaylistRepository {
-    private val mutex = Mutex()
+    override val state = dataSource.state
 
-    override suspend fun getAll(): List<Playlist> = mutex.withLock { dataSource.read() }
+    override suspend fun load() = dataSource.load()
 
-    override suspend fun create(name: String): Playlist = mutex.withLock {
-        val normalizedName = requireNotNull(PlaylistRules.normalizedName(name)) {
-            "Playlist names must be 1-${PlaylistRules.MAX_NAME_LENGTH} characters"
+    override suspend fun recoverCandidate() = dataSource.load(confirmCandidate = true)
+
+    override suspend fun create(name: String): Playlist {
+        val normalized = PlaylistRules.normalizedName(name) ?: throw StorageException(StorageProblem.INVALID)
+        lateinit var created: Playlist
+        dataSource.mutate { playlists ->
+            created = Playlist(UUID.randomUUID().toString(), normalized, createdAtEpochMs = System.currentTimeMillis())
+            playlists + created
         }
-        val playlists = dataSource.read()
-        val playlist = Playlist(
-            id = UUID.randomUUID().toString(),
-            name = normalizedName,
-            createdAtEpochMs = System.currentTimeMillis()
-        )
-        dataSource.write(playlists + playlist)
-        playlist
+        return created
     }
 
-    override suspend fun addTrack(playlistId: String, trackId: String) = mutex.withLock {
-        val playlists = dataSource.read()
-        if (playlists.none { it.id == playlistId }) throw IOException("Playlist no longer exists")
-        val updated = playlists.map { playlist ->
-            if (playlist.id == playlistId && trackId !in playlist.trackIds) {
-                playlist.copy(trackIds = playlist.trackIds + trackId)
-            } else {
-                playlist
-            }
+    override suspend fun addTrack(playlistId: String, trackId: String) = dataSource.mutate { playlists ->
+        if (trackId.isBlank()) throw StorageException(StorageProblem.INVALID)
+        val target = playlists.find { it.id == playlistId } ?: throw StorageException(StorageProblem.MISSING_PLAYLIST)
+        if (trackId in target.trackIds) playlists
+        else playlists.map {
+            if (it == target) target.copy(trackIds = target.trackIds + trackId) else it
         }
-        dataSource.write(updated)
     }
 
-    override suspend fun delete(id: String) = mutex.withLock {
-        val playlists = dataSource.read()
-        val remaining = playlists.filterNot { it.id == id }
-        if (remaining.size == playlists.size) throw IOException("Playlist no longer exists")
-        dataSource.write(remaining)
+    override suspend fun delete(id: String) = dataSource.mutate { playlists ->
+        playlists.filterNot { it.id == id }.also {
+            if (it.size == playlists.size) throw StorageException(StorageProblem.MISSING_PLAYLIST)
+        }
     }
 }

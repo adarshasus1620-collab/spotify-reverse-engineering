@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1375"
+    android:viewportHeight="1375">
+    <!-- One alpha mask. Keep the shield and lock legible at launcher size. -->
+    <group android:translateX="70.5" android:translateY="75.5">
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M503,690V442Q503,403 548,385L841,294Q882,283 882,322V608L824,578V484Q824,458 803,467L584,539Q560,547 560,576V782C560,854 501,905 417,905C352,905 302,866 302,809C302,730 395,662 493,692Q503,696 503,690Z" />
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+            android:pathData="M775,592Q850,640 930,657C937,796 888,879 775,935C662,879 613,796 620,657Q700,640 775,592Z
+                M775,639Q719,674 660,687Q658,819 775,888Q892,819 890,687Q831,674 775,639Z" />
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+            android:pathData="M714,755Q714,743 728,743V725A47,47 0,0 1,822 725V743Q836,743 836,755V814Q836,826 824,826H726Q714,826 714,814Z
+                M754,743H796V725A21,21 0,0 0,754 725Z
+                M764,808H786V793A17,17 0,1 0,764 793Z" />
+    </group>
+</vector>

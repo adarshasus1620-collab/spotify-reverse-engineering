@@ -89,6 +89,28 @@ internal fun SettingRow(
     @StringRes detail: Int? = null,
     @StringRes value: Int? = null,
     trailing: @Composable () -> Unit = {}
+) = SettingRow(
+    title, modifier, detail, value,
+    leading = {
+        Box(
+            Modifier.size(32.dp).background(
+                Brush.verticalGradient(listOf(lerp(tint, Color.White, 0.12f), lerp(tint, Color.Black, 0.14f))),
+                RoundedCornerShape(9.dp)
+            ),
+            contentAlignment = Alignment.Center
+        ) { MusicIcon(glyph, Modifier.size(20.dp), Color.White) }
+    },
+    trailing = trailing
+)
+
+@Composable
+internal fun SettingRow(
+    @StringRes title: Int,
+    modifier: Modifier = Modifier,
+    @StringRes detail: Int? = null,
+    @StringRes value: Int? = null,
+    leading: @Composable () -> Unit,
+    trailing: @Composable () -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
     val largeText = LocalDensity.current.fontScale > 1.2f
@@ -106,13 +128,7 @@ internal fun SettingRow(
             Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(
-                Modifier.size(32.dp).background(
-                    Brush.verticalGradient(listOf(lerp(tint, Color.White, 0.12f), lerp(tint, Color.Black, 0.14f))),
-                    RoundedCornerShape(9.dp)
-                ),
-                contentAlignment = Alignment.Center
-            ) { MusicIcon(glyph, Modifier.size(20.dp), Color.White) }
+            leading()
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 FlowRow(
                     Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
