@@ -3,9 +3,10 @@ package com.tgknight.privatemusic.feature.navigation
 import com.tgknight.privatemusic.R
 import com.tgknight.privatemusic.core.model.Playlist
 import com.tgknight.privatemusic.core.navigation.AppDestination
+import com.tgknight.privatemusic.domain.library.DocumentState
+import com.tgknight.privatemusic.domain.library.PlaylistEdit
 import com.tgknight.privatemusic.domain.library.PlaylistRepository
 import com.tgknight.privatemusic.domain.library.PlaylistRules
-import com.tgknight.privatemusic.domain.library.PlaylistStorageState
 import com.tgknight.privatemusic.feature.library.PlaylistDialogState
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
@@ -134,7 +135,7 @@ class PlaylistDialogTest {
     }
 
     private inner class RecordingRepository : PlaylistRepository {
-        override val state = MutableStateFlow<PlaylistStorageState>(PlaylistStorageState.Ready(listOf(playlist), 1))
+        override val state = MutableStateFlow<DocumentState<Playlist>>(DocumentState.Ready(listOf(playlist), 1))
         override suspend fun load(): Unit = error("Unexpected read")
         override suspend fun recoverCandidate(): Unit = error("Unexpected recovery")
         val created = mutableListOf<String>()
@@ -146,14 +147,15 @@ class PlaylistDialogTest {
             if (fail) throw IOException("Simulated storage failure")
             created.add(name)
             val createdPlaylist = Playlist("new", name, createdAtEpochMs = 0L)
-            state.value = PlaylistStorageState.Ready(listOf(playlist, createdPlaylist), 2)
+            state.value = DocumentState.Ready(listOf(playlist, createdPlaylist), 2)
             return createdPlaylist
         }
 
-        override suspend fun delete(id: String) {
+        override suspend fun edit(expected: Playlist, edit: PlaylistEdit) = error("Unexpected edit")
+        override suspend fun delete(id: String, expected: Playlist?) {
             deleted.add(id)
             waitForDelete?.await()
-            state.value = PlaylistStorageState.Ready(emptyList(), 2)
+            state.value = DocumentState.Ready(emptyList(), 2)
             if (fail) throw IOException("Simulated storage failure")
         }
 

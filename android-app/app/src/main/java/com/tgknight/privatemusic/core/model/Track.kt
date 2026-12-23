@@ -13,5 +13,6 @@ data class Playlist(
     val id: String,
     val name: String,
     val trackIds: List<String> = emptyList(),
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
+    val description: String = ""
 )

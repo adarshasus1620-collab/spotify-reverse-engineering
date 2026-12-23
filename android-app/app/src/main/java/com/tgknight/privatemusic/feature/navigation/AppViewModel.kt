@@ -9,8 +9,11 @@ import com.tgknight.privatemusic.R
 import com.tgknight.privatemusic.core.model.Playlist
 import com.tgknight.privatemusic.core.model.Track
 import com.tgknight.privatemusic.core.navigation.AppDestination
+import com.tgknight.privatemusic.domain.library.DocumentState
+import com.tgknight.privatemusic.domain.library.Favorite
+import com.tgknight.privatemusic.domain.library.PlaylistEdit
 import com.tgknight.privatemusic.domain.library.PlaylistRepository
-import com.tgknight.privatemusic.domain.library.PlaylistStorageState
+import com.tgknight.privatemusic.domain.library.PlaylistRules
 import com.tgknight.privatemusic.domain.library.StorageException
 import com.tgknight.privatemusic.domain.library.StorageProblem
 import com.tgknight.privatemusic.domain.settings.AccentColor
@@ -18,26 +21,37 @@ import com.tgknight.privatemusic.domain.settings.ThemeMode
 import com.tgknight.privatemusic.domain.settings.UserPreferences
 import com.tgknight.privatemusic.feature.home.previewTracks
 import com.tgknight.privatemusic.feature.library.PlaylistDialogState
+import com.tgknight.privatemusic.feature.library.favoriteMessage
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.retry
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+internal fun DocumentState<Favorite>.datesByTrack(): Map<String, Long> =
+    visible?.entries?.associate { it.trackId to it.addedAtEpochMs }.orEmpty()
 
 data class AppUiState(
     val backStack: List<AppDestination> = listOf(AppDestination.Home),
     val preferences: UserPreferences = UserPreferences(),
+    val playlistStatus: DocumentState<Playlist> = DocumentState.Loading,
+    val favoriteStatus: DocumentState<Favorite> = DocumentState.Loading,
     val playlists: List<Playlist> = emptyList(),
     val searchQuery: String = "",
-    val favoriteTrackIds: Set<String> = emptySet(),
+    val favoriteDates: Map<String, Long> = emptyMap(),
+    val pendingFavorites: Set<String> = emptySet(),
     val selectedPreviewTrackId: String = "preview-1",
     val playlistDialog: PlaylistDialogState? = null,
     @param:StringRes val message: Int? = null
 ) {
+    val favoriteTrackIds get() = favoriteDates.keys
     val destination: AppDestination
         get() = backStack.last()
 
@@ -69,15 +83,6 @@ data class AppUiState(
     fun goBack(): AppUiState =
         if (backStack.size > 1) copy(backStack = backStack.dropLast(1)) else this
 
-    fun toggleFavorite(trackId: String): AppUiState =
-        copy(
-            favoriteTrackIds = if (trackId in favoriteTrackIds) {
-                favoriteTrackIds - trackId
-            } else {
-                favoriteTrackIds + trackId
-            }
-        )
-
     fun selectPreviewTrack(trackId: String): AppUiState = copy(selectedPreviewTrackId = trackId)
 }
 
@@ -85,7 +90,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val owner = application as PrivateMusicApplication
     private val playlistRepository = owner.playlists
     private val preferencesRepository = owner.preferences
-    val storage = playlistRepository.state
+    private val storage = playlistRepository.state
+    private val favoriteStorage = owner.favorites.state
     private var preferenceJob: Job? = null
     private val mutableState = MutableStateFlow(AppUiState())
     val state = mutableState.asStateFlow()
@@ -93,25 +99,36 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     init {
         observePreferences()
         viewModelScope.launch {
-            storage.collect { snapshot ->
-                val visible = when (snapshot) {
-                    is PlaylistStorageState.Ready -> snapshot
-                    is PlaylistStorageState.Blocked -> snapshot.lastGood
-                    PlaylistStorageState.Loading -> null
-                }
-                if (visible != null) {
+            favoriteStorage.collect { snapshot ->
+                val dates = withContext(Dispatchers.Default) { snapshot.datesByTrack() }
+                if (favoriteStorage.value == snapshot) {
                     mutableState.update {
                         it.copy(
-                            playlists = visible.playlists,
-                            message = if (snapshot is PlaylistStorageState.Ready && snapshot.recovered) {
-                                R.string.storage_recovered
+                            favoriteStatus = snapshot,
+                            favoriteDates = dates,
+                            message = if (snapshot is DocumentState.Ready && snapshot.recovered) {
+                                R.string.favorites_recovered
                             } else it.message
                         )
                     }
                 }
             }
         }
-        if (storage.value == PlaylistStorageState.Loading) retryStorage()
+        if (favoriteStorage.value == DocumentState.Loading) retryLibrary(true, false)
+        viewModelScope.launch {
+            storage.collect { snapshot ->
+                mutableState.update {
+                    it.copy(
+                        playlistStatus = snapshot,
+                        playlists = snapshot.visible?.entries.orEmpty(),
+                        message = if (snapshot is DocumentState.Ready && snapshot.recovered) {
+                            R.string.storage_recovered
+                        } else it.message
+                    )
+                }
+            }
+        }
+        if (storage.value == DocumentState.Loading) retryStorage()
     }
 
     fun retryStorage(recover: Boolean = false) {
@@ -160,8 +177,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         mutableState.update { it.copy(searchQuery = query) }
     }
 
-    fun toggleFavorite(trackId: String) {
-        mutableState.update { it.toggleFavorite(trackId) }
+    fun retryLibrary(favorites: Boolean, recover: Boolean) {
+        if (!favorites) return retryStorage(recover)
+        viewModelScope.launch {
+            if (recover) owner.favorites.recoverCandidate() else owner.favorites.load()
+        }
+    }
+
+    fun setFavorite(id: String, desired: Boolean) {
+        if (favoriteStorage.value !is DocumentState.Ready || id in state.value.pendingFavorites) return
+        mutableState.update { it.copy(pendingFavorites = it.pendingFavorites + id) }
+        viewModelScope.launch {
+            try {
+                if (desired) owner.favorites.add(Favorite(id, System.currentTimeMillis()))
+                else owner.favorites.remove(id)
+                // Keep the button disabled until the UI projection catches up with this commit.
+                state.first { it.favoriteStatus == favoriteStorage.value }
+            } catch (error: IOException) {
+                val message = (error as? StorageException)?.problem?.favoriteMessage() ?: R.string.favorite_failed
+                mutableState.update { it.copy(message = message) }
+            } finally {
+                mutableState.update { it.copy(pendingFavorites = it.pendingFavorites - id) }
+            }
+        }
     }
 
     fun openPreviewTrack(track: Track) {
@@ -214,14 +252,25 @@ internal suspend fun MutableStateFlow<AppUiState>.submitPlaylistDialog(repositor
     if (dialog.saving) return
     val target = dialog.deleteTarget
     val name = dialog.normalizedName
-    if (target == null && name == null) {
+    val isMetadata = dialog.editing != null && dialog.removal == null && dialog.positions == null
+    if (isMetadata && dialog.description.length > PlaylistRules.MAX_DESCRIPTION_LENGTH) {
+        update { it.copy(playlistDialog = dialog.copy(error = R.string.description_limit)) }
+        return
+    }
+    if (target == null && (dialog.editing == null || isMetadata) && name == null) {
         update { it.copy(playlistDialog = dialog.copy(error = dialog.nameError)) }
         return
     }
 
     update { it.copy(playlistDialog = dialog.copy(saving = true, error = null)) }
     try {
-        if (target == null) {
+        if (dialog.editing != null) {
+            val edit = dialog.removal ?: dialog.positions?.let { PlaylistEdit.Reorder(it) }
+                ?: PlaylistEdit.Metadata(dialog.name, dialog.description)
+            repository.edit(dialog.editing, edit)
+            val committed = repository.committedPlaylists()
+            update { it.copy(playlists = committed, playlistDialog = null, message = R.string.playlist_updated) }
+        } else if (target == null) {
             repository.create(checkNotNull(name))
             val committed = repository.committedPlaylists()
             update { state ->
@@ -232,7 +281,7 @@ internal suspend fun MutableStateFlow<AppUiState>.submitPlaylistDialog(repositor
                 )
             }
         } else {
-            repository.delete(target.id)
+            repository.delete(target.id, target)
             val committed = repository.committedPlaylists()
             update { state ->
                 val details = AppDestination.PlaylistDetails(target.id)
@@ -245,16 +294,20 @@ internal suspend fun MutableStateFlow<AppUiState>.submitPlaylistDialog(repositor
             }
         }
     } catch (failure: IOException) {
-        val fallback = if (target == null) R.string.playlist_create_error else R.string.playlist_delete_error
+        val fallback = when {
+            dialog.editing != null -> R.string.storage_write_failed
+            target == null -> R.string.playlist_create_error
+            else -> R.string.playlist_delete_error
+        }
         update { it.copy(playlistDialog = dialog.copy(error = failure.messageId(fallback))) }
     }
 }
 
 
 private fun PlaylistRepository.committedPlaylists(): List<Playlist> = when (val snapshot = state.value) {
-    is PlaylistStorageState.Ready -> snapshot.playlists
-    is PlaylistStorageState.Blocked -> snapshot.lastGood?.playlists.orEmpty()
-    PlaylistStorageState.Loading -> error("Storage did not publish the committed playlist snapshot")
+    is DocumentState.Ready -> snapshot.entries
+    is DocumentState.Blocked -> snapshot.lastGood?.entries.orEmpty()
+    DocumentState.Loading -> error("Storage did not publish the committed playlist snapshot")
 }
 
 private fun IOException.messageId(fallback: Int): Int =
@@ -268,6 +321,7 @@ internal fun StorageProblem.messageId(): Int = when (this) {
     StorageProblem.LIMIT -> R.string.storage_limit
     StorageProblem.RECOVERY_REQUIRED -> R.string.storage_candidate
     StorageProblem.EMPTY_RECOVERY -> R.string.storage_empty_candidate
+    StorageProblem.STALE_EDIT -> R.string.stale_edit
     StorageProblem.CONFLICT -> R.string.storage_conflict
     StorageProblem.UNCERTAIN -> R.string.storage_uncertain
     StorageProblem.MISSING_PLAYLIST -> R.string.playlist_missing

@@ -4,7 +4,7 @@ Phase B.1.5 keeps the existing single activity, `AppUiState.backStack` and selec
 
 ## Layout and state
 
-- `AdaptiveLayoutPolicy` chooses a sidebar at 840 dp of usable width and 480 dp of usable height. It keeps its playlist shortcuts and session favorites.
+- `AdaptiveLayoutPolicy` chooses a sidebar at 840 dp of usable width and 480 dp of usable height. It keeps its playlist shortcuts and saved favorites.
 - Home, Search, Your Library, Settings and Create appear in that order. Only the first four are destinations. Create opens the existing validated playlist dialog and preserves the current tab.
 - In windows without a sidebar the mini-player sits above a full-width glass bar, with equal columns and text below each icon. Both surfaces share the same margins and a 760 dp width limit. Short windows use smaller vertical spacing. Labels can wrap. The row scrolls when text scaling or a narrow window would otherwise compromise touch targets.
 - Safe drawing insets apply once at the scaffold boundary. Floating controls hide while the software keyboard occupies the bottom inset. Screens use the measured bottom slot plus spacing **inside** their scrollable content. This allows scrolling behind the glass and leaves room for the final item above it.
@@ -24,7 +24,7 @@ Settings uses the existing theme and accent preferences. Follow system selects t
 
 Privacy opens as a child of Settings. At 720 dp of remaining width or more, multiplied by the font scale when above 100%, both panes can appear together. Each pane scrolls independently. Resizing to a narrower width keeps the dashboard open. Back returns to the settings list.
 
-The dashboard describes this build. Playlists use local JSON, appearance preferences use DataStore, and favorites last for the session. Android backup and transfer rules express the intended exclusions. Device-specific behavior requires verification. The HTTPS address validator has no connected network client. Filtering and statistics are unavailable. Revisit these statements when permissions, storage or providers change.
+The dashboard describes this build. Playlists use local JSON, appearance preferences use DataStore, and favorites persist in a separate local JSON document. Android backup and transfer rules express the intended exclusions. Device-specific behavior requires verification. The HTTPS address validator has no connected network client. Filtering and statistics are unavailable. Revisit these statements when permissions, storage or providers change.
 
 ## Player and Queue
 
@@ -36,7 +36,7 @@ The bounded artwork cache supplies both cover sizes. Now Playing uses the cover 
 
 Player controls use locally scoped glass colors, directional highlights and a thin rim. The lightweight path skips thumbnail blur, secondary button shadows and most radial reflections. Available actions use the existing spring press feedback. Disabled transport and volume controls have no click action. The preview rail stays at zero with no thumb or seek action. The chosen accent colors the filled portion when a nonzero position is supplied.
 
-Queue lists the selected preview separately and the other previews in catalog order. It opens beside the player when the adaptive policy permits. Selecting a row returns to Player with the new preview ID. Closing Queue leaves the selection unchanged. Session favorites, track information, selection and navigation are available. Progress, volume, transport, shuffle and repeat are unavailable. There is no audio, persistent play history, automatic advance or queue editing.
+Queue lists the selected preview separately and the other previews in catalog order. It opens beside the player when the adaptive policy permits. Selecting a row returns to Player with the new preview ID. Closing Queue leaves the selection unchanged. Saved favorites, track information, selection and navigation are available. Progress, volume, transport, shuffle and repeat are unavailable. There is no audio, persistent play history, automatic advance or queue editing.
 
 ## Device verification checklist
 
@@ -44,7 +44,7 @@ Queue lists the selected preview separately and the other previews in catalog or
 2. Switch rapidly between Library, Search and Settings. Open Privacy, then return. Check selection, color contrast and keyboard focus.
 3. Open a preview from Search, select another track in Queue and minimize. Verify the same artwork, title and artist. Confirm that tapping unavailable transport controls cannot open the content underneath.
 4. Rotate and resize, open and dismiss the keyboard, and switch between gesture and three-button navigation. Repeat with increased font scale and animations disabled.
-5. On an expanded window, open two playlist shortcuts and use Back. Verify the Library parent, session favorites and Settings and Create access.
+5. On an expanded window, open two playlist shortcuts and use Back. Verify the Library parent, saved favorites and Settings and Create access.
 6. Interrupt cover expansion and swipe dismissal in both directions. Check contrast from Light mode, short landscape scrolling and the tablet Queue panel.
 7. On the Galaxy A03 Core, check TalkBack, light and dark themes, scroll frame deadlines and memory during repeated transitions. Compare against the previous build under matching conditions.
 8. Check all five covers in Light and Dark. Verify the Play glyph, title, artist, time labels and preview notice remain readable. Check Favorite and Queue with each accent and confirm that TalkBack exposes no playback or seek action.

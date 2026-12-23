@@ -50,12 +50,15 @@ import com.tgknight.privatemusic.core.designsystem.components.MusicTrackRow
 import com.tgknight.privatemusic.core.designsystem.glass.GlassIconButton
 import com.tgknight.privatemusic.core.model.Playlist
 import com.tgknight.privatemusic.core.model.Track
+import com.tgknight.privatemusic.domain.library.DocumentState
+import com.tgknight.privatemusic.domain.library.PlaylistEdit
 import com.tgknight.privatemusic.feature.discovery.CollectionArtwork
 import com.tgknight.privatemusic.feature.discovery.CollectionDialog
 import com.tgknight.privatemusic.feature.discovery.MenuAction
+import com.tgknight.privatemusic.feature.discovery.PreviewCatalog
 import com.tgknight.privatemusic.feature.discovery.candidates
+import com.tgknight.privatemusic.feature.discovery.coverTracks
 import com.tgknight.privatemusic.feature.discovery.durationLabel
-import com.tgknight.privatemusic.feature.discovery.knownTracks
 import com.tgknight.privatemusic.feature.discovery.trackCount
 import kotlinx.coroutines.launch
 
@@ -68,6 +71,14 @@ internal fun PlaylistDetailsScreen(
     onBack: () -> Unit,
     onTrackSelected: (Track) -> Unit
 ) {
+    val library = LocalLibrary.current
+    if (playlist == null && library.playlists !is DocumentState.Ready) {
+        Column(Modifier.padding(padding)) {
+            MenuAction(stringResource(R.string.back), MusicGlyph.Back, onClick = onBack)
+            StorageNotice(false)
+        }
+        return
+    }
     if (playlist == null) {
         Column(Modifier.padding(padding)) {
             MenuAction(stringResource(R.string.back), MusicGlyph.Back, onClick = onBack)
@@ -75,14 +86,33 @@ internal fun PlaylistDetailsScreen(
         }
         return
     }
-    val tracks = remember(playlist) { playlist.knownTracks() }
+    val tracks = remember(playlist) { playlist.coverTracks() }
+    var rowMenu by remember(playlist) { mutableStateOf<Int?>(null) }
+    rowMenu?.let { position ->
+        val id = playlist.trackIds[position]
+        val track = PreviewCatalog.resolve(id)
+        val title = track?.title ?: stringResource(R.string.track_unavailable)
+        CollectionDialog({ rowMenu = null }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                if (track != null || id in library.dates) FavoriteButton(id, title)
+            }
+            if (library.playlists is DocumentState.Ready) {
+                MenuAction(stringResource(R.string.remove_track), MusicGlyph.Delete, MaterialTheme.colorScheme.error) {
+                    rowMenu = null
+                    library.showDialog(PlaylistDialogState(editing = playlist, removal = PlaylistEdit.Remove(position, id)))
+                }
+            } else StorageNotice(false)
+            MenuAction(stringResource(R.string.close), MusicGlyph.Clear) { rowMenu = null }
+        }
+    }
     val available = remember(playlist) { playlist.candidates() }
     val scroll = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val motion = LocalMusicMotion.current
     val margin = LocalMusicLayout.current.spacing.contentMargin
     var menu by rememberSaveable(playlist.id) { mutableStateOf(false) }
-    val addSongs: (() -> Unit)? = if (available.isEmpty()) null else {
+    val addSongs: (() -> Unit)? = if (available.isEmpty() || library.playlists !is DocumentState.Ready) null else {
         {
             scope.launch {
                 // The header occupies one item before the saved tracks.
@@ -102,21 +132,32 @@ internal fun PlaylistDetailsScreen(
     ) {
         item("header") {
             PlaylistHeader(playlist, tracks, padding, onBack, { menu = true }, addSongs)
+            if (library.playlists !is DocumentState.Ready) Column { StorageNotice(false) }
         }
-        itemsIndexed(playlist.trackIds, key = { index, id -> "saved/$index/$id" }) { _, id ->
-            val track = tracks.firstOrNull { it.id == id }
+        itemsIndexed(playlist.trackIds, key = { index, id -> "saved/$index/$id" }) { index, id ->
+            val track = PreviewCatalog.resolve(id)
+            val label = track?.title ?: stringResource(R.string.track_unavailable)
+            val options: @Composable () -> Unit = {
+                IconButton({ rowMenu = index }) {
+                    MusicIcon(MusicGlyph.More, description = stringResource(R.string.playlist_row_options, label, index + 1))
+                }
+            }
             if (track == null) {
-                Text(
-                    stringResource(R.string.track_unavailable),
-                    Modifier.padding(horizontal = margin, vertical = 14.dp)
-                )
+                Row(Modifier.padding(horizontal = margin), verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, Modifier.weight(1f))
+                    options()
+                }
             } else {
-                MusicTrackRow(track, { onTrackSelected(track) }, Modifier.padding(horizontal = margin)) {
-                    Text(track.durationLabel(), style = MaterialTheme.typography.bodySmall)
+                MusicTrackRow(
+                    track, { onTrackSelected(track) }, Modifier.padding(horizontal = margin),
+                    subtitle = stringResource(R.string.track_metadata, track.artist, track.durationLabel())
+                ) {
+                    if (id in library.dates) FavoriteButton(track)
+                    options()
                 }
             }
         }
-        if (available.isNotEmpty()) {
+        if (available.isNotEmpty() && library.playlists is DocumentState.Ready) {
             item("add") {
                 Column(Modifier.padding(horizontal = margin, vertical = 12.dp)) {
                     MusicSectionHeader(stringResource(R.string.add_songs))
@@ -185,6 +226,9 @@ private fun PlaylistHeader(
                     color = LocalContentColor.current.copy(alpha = 0.78f),
                     style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center
                 )
+                if (playlist.description.isNotBlank()) {
+                    Text(playlist.description, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
+                }
                 if (onAdd != null) {
                     IconButton(onAdd, Modifier.padding(vertical = 6.dp).background(colors.primary, CircleShape)) {
                         MusicIcon(MusicGlyph.Add, Modifier.size(26.dp), colors.onPrimary, stringResource(R.string.add_songs))
@@ -208,7 +252,7 @@ internal fun PlaylistOptions(
             Modifier.padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            CollectionArtwork(playlist.knownTracks().take(4), Modifier.size(56.dp))
+            CollectionArtwork(playlist.coverTracks(), Modifier.size(56.dp))
             Column(Modifier.weight(1f)) {
                 Text(playlist.name, style = MaterialTheme.typography.titleMedium)
                 Text(trackCount(playlist.trackIds.size), style = MaterialTheme.typography.bodySmall)
@@ -219,6 +263,23 @@ internal fun PlaylistOptions(
         if (onOpen != null) MenuAction(stringResource(R.string.open_playlist), MusicGlyph.Playlist) {
             onDismiss()
             onOpen(playlist)
+        }
+        val library = LocalLibrary.current
+        if (library.playlists !is DocumentState.Ready) {
+            StorageNotice(false)
+            return@CollectionDialog
+        }
+        MenuAction(stringResource(R.string.edit_playlist), MusicGlyph.Adjustments) {
+            onDismiss()
+            library.showDialog(PlaylistDialogState(
+                name = playlist.name, editing = playlist, description = playlist.description
+            ))
+        }
+        if (playlist.trackIds.size > 1) {
+            MenuAction(stringResource(R.string.reorder_tracks), MusicGlyph.Sort) {
+                onDismiss()
+                library.showDialog(PlaylistDialogState(editing = playlist, positions = playlist.trackIds.indices.toList()))
+            }
         }
         if (onAdd != null) MenuAction(stringResource(R.string.add_songs), MusicGlyph.Add) {
             onDismiss()

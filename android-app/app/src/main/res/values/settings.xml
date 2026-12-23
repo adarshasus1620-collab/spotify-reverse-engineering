@@ -35,7 +35,7 @@
     <string name="privacy_storage">Local storage</string>
     <string name="privacy_storage_detail">Playlists are saved as JSON in app-private storage. DataStore keeps your theme and accent on this device.</string>
     <string name="privacy_session">Favorites</string>
-    <string name="privacy_session_detail">Favorites stay in memory for this session. They are lost when the app process ends.</string>
+    <string name="privacy_session_detail">Favorite track IDs and the dates you added them are saved in a separate private JSON file on this device.</string>
     <string name="privacy_backup">Backup and transfer</string>
     <string name="privacy_backup_detail">The app requests backup and transfer exclusions. Device transfer behavior can vary by manufacturer.</string>
     <string name="privacy_access">Accounts and connections</string>

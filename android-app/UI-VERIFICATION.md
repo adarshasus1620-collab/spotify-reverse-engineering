@@ -46,4 +46,15 @@ These figures describe earlier, uncontrolled activity on the installed build. Ja
 4. After explicit approval, update in place with matching signatures and run the Android test APK without clearing app data. Verify the dock gap over text and bright artwork. Test all tabs, Create, validation, adding tracks, removal of a disposable test playlist, Back, Queue and selected artwork.
 5. Check all themes and accents, rotation, resizing, large fonts, TalkBack, reduced motion and a process restart. Expect playlists and preferences to persist. Favorites and preview selection are session state. Change device-wide settings only with permission and restore them afterward.
 
-Keep Phase C separate until the device results are reviewed and playback work is approved.
+The procedure above records the earlier UI milestone. Phase C.2 supersedes its session-only favorites expectation.
+
+## Phase C.2 device acceptance
+
+Pending explicit approval. Preserve the installed app and user data. Stop on a signing conflict.
+
+1. Update in place. Check playlist IDs through the isolated tests, then verify existing playlist names, order, selected theme and accent in the app.
+2. Run the isolated `PlaylistStorageDeviceTest` and `LibraryManagementDeviceTest` classes. Keep corruption fixtures in the temporary cache directory.
+3. Toggle a favorite from Home, Search, Player, Queue and a playlist. Check the Library, sort order and expanded sidebar where available. Restart and verify additions and removals.
+4. Use a disposable playlist to check invalid names, description limits, editing, search, single removal and duplicate prevention. Confirm playlist changes leave favorites intact.
+5. Reorder with a long press and drag, including edge scrolling. Cancel first, then repeat with the arrow buttons and Save. Rotate during editing. Reopen after process restart to check saved order.
+6. Check light and dark appearances, large text, screen reader labels and short landscape windows. Verify that loading or blocked storage is distinguishable from an empty collection.

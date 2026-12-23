@@ -1,6 +1,6 @@
 # PrivateMusic discovery and collections
 
-Phase B.1.4 uses the existing preview catalog, session favorites and local playlists. It does not derive genres, recommendations, popularity or listening history. Opening a track selects the existing preview player. No audio is started.
+Phase C.2 uses the bundled preview catalog, persistent favorites and local playlists. Track IDs resolve independently of titles and display order. Unresolved references remain in the stored collection. The Library supports independent favorite sorting by date or title. Search matches playlist names and descriptions. It does not derive genres, recommendations, popularity or listening history. Opening a track selects the existing preview player. No audio is started.
 
 ## Browsing
 

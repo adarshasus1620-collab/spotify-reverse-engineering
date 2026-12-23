@@ -7,20 +7,21 @@ PrivateMusic is a local-first Android music app in development. The current buil
 ## What works today
 
 - Home organizes the preview catalog by artist and album. Search filters songs, albums, artists and local playlists.
-- Your Library supports sorting, lists and grids. Create opens a validated playlist dialog. You can add preview tracks and confirm playlist deletion.
+- Your Library supports sorting, lists and grids. Create opens a validated playlist dialog. You can edit names and descriptions, add or remove individual tracks, reorder them by dragging or using arrows, and confirm playlist deletion. Favorites persist independently.
 - The floating mini-player, Now Playing and Queue share the selected preview. Tap or drag to expand, swipe down to dismiss, or use the buttons. Transport, seeking and volume are unavailable. Queue selection changes the displayed track.
 - Settings supports Light, Dark and System appearance with five accent choices. The Privacy dashboard explains local storage and current limitations.
 - Compact windows use a five-item floating dock. Wider layouts can show a sidebar, playlist details, Privacy or Queue alongside the main pane. Layout decisions use the current window, insets and text scale. Glass rendering has a lighter path for constrained hardware.
 
 ## Implementation and privacy
 
-The app uses Kotlin, Jetpack Compose and Material 3 in a single Android activity. An Android ViewModel exposes StateFlow for navigation and UI state. Repositories provide app-private JSON playlist storage and Preferences DataStore for appearance. Artwork uses a size-aware, bounded memory cache.
+The app uses Kotlin, Jetpack Compose and Material 3 in a single Android activity. An Android ViewModel exposes StateFlow for navigation and UI state. Repositories provide separate app-private JSON documents for playlists and favorites and Preferences DataStore for appearance. Artwork uses a size-aware, bounded memory cache.
 
 | Data | Lifetime |
 |---|---|
 | Playlists and track IDs | Versioned app-private `playlists.json` with a previous snapshot |
 | Theme and accent | Preferences DataStore |
-| Favorites and current preview | Session memory. A fresh process starts with default session state. |
+| Favorites | Versioned app-private `favorites.json` with track IDs and dates added |
+| Current preview | Session memory |
 | Preview artwork and metadata | Bundled with the app |
 
 No account, centralized backend or application database is required. This build has no Internet permission, analytics, telemetry or advertising SDK. Backup is disabled in the manifest and transfer exclusions are configured. Actual device transfer behavior needs device-specific verification.
@@ -57,7 +58,9 @@ The package is `com.tgknight.privatemusic`. An in-place update requires compatib
 
 Phase B.1.7 covers the adaptive interface, rendering efficiency and verification. See [verification and device coverage](android-app/UI-VERIFICATION.md), [navigation](android-app/NAVIGATION.md), [discovery](android-app/DISCOVERY.md) and [artwork](android-app/ARTWORK.md).
 
-Phase C.1 adds [atomic playlist storage, migration and recovery](android-app/STORAGE.md). Legacy arrays are migrated on the first successful change. Device migration acceptance remains pending. Authorized local audio, Media3 and background controls are planned. Persistent favorites, listening history, shuffle, repeat, audio customization, offline support, recommendations, privacy filtering and optional peer synchronization remain future work.
+Phase C.2 extends [atomic storage and recovery](android-app/STORAGE.md) with persistent favorites and playlist editing. Legacy arrays and version 1 playlists migrate on the first actual playlist change. Device acceptance for C.2 remains pending. Phase C.3 will cover authorized local music discovery. Media3 is planned for C.4. Listening history, offline support, recommendations, privacy filtering and optional peer synchronization remain future work.
+
+A secure in-app updater is required before public release. It must check versions and release notes through GitHub Releases, verify signed APKs against the application identity and trusted signer, and require Android installation confirmation. This feature is planned.
 
 ## Independent research
 

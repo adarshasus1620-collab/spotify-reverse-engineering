@@ -1,5 +1,7 @@
 package com.tgknight.privatemusic.data.library
 
+import com.tgknight.privatemusic.domain.library.PlaylistEdit
+import com.tgknight.privatemusic.domain.library.edited
 import com.tgknight.privatemusic.core.model.Playlist
 import com.tgknight.privatemusic.core.storage.JsonPlaylistDataSource
 import com.tgknight.privatemusic.domain.library.PlaylistRepository
@@ -36,7 +38,18 @@ internal class LocalPlaylistRepository(
         }
     }
 
-    override suspend fun delete(id: String) = dataSource.mutate { playlists ->
+    override suspend fun edit(expected: Playlist, edit: PlaylistEdit) = dataSource.mutate { playlists ->
+        val index = playlists.indexOfFirst { it.id == expected.id }
+        if (index < 0) throw StorageException(StorageProblem.MISSING_PLAYLIST)
+        val current = playlists[index]
+        if (current != expected) throw StorageException(StorageProblem.STALE_EDIT)
+        playlists.toMutableList().apply { set(index, current.edited(edit)) }
+    }
+
+    override suspend fun delete(id: String, expected: Playlist?) = dataSource.mutate { playlists ->
+        if (expected != null && playlists.firstOrNull { it.id == id } != expected) {
+            throw StorageException(StorageProblem.STALE_EDIT)
+        }
         playlists.filterNot { it.id == id }.also {
             if (it.size == playlists.size) throw StorageException(StorageProblem.MISSING_PLAYLIST)
         }

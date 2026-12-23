@@ -51,6 +51,7 @@ import com.tgknight.privatemusic.feature.discovery.CollectionKind
 import com.tgknight.privatemusic.feature.discovery.ScreenTitle
 import com.tgknight.privatemusic.feature.discovery.coverTracks
 import com.tgknight.privatemusic.feature.discovery.trackCount
+import com.tgknight.privatemusic.feature.library.FavoriteButton
 import java.util.Calendar
 
 private val shortcuts = listOf(
@@ -213,7 +214,7 @@ internal fun HomeScreen(
                 MusicTrackRow(
                     track, onClick = { onTrackSelected(track) }, modifier = inset,
                     subtitle = stringResource(R.string.track_metadata, track.artist, track.album)
-                )
+                ) { FavoriteButton(track) }
             }
         }
     }

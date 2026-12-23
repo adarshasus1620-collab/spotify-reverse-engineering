@@ -1,7 +1,12 @@
 package com.tgknight.privatemusic.feature.navigation
 
 import com.tgknight.privatemusic.core.navigation.AppDestination
+import com.tgknight.privatemusic.core.storage.Fixture
+import com.tgknight.privatemusic.core.storage.JsonFavoritesDataSource
+import com.tgknight.privatemusic.data.library.LocalFavoritesRepository
+import com.tgknight.privatemusic.domain.library.Favorite
 import com.tgknight.privatemusic.feature.home.previewTracks
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -17,11 +22,13 @@ class AppUiStateTest {
     }
 
     @Test
-    fun favoriteToggleAddsThenRemovesTrackId() {
-        val favorited = AppUiState().toggleFavorite("track-1")
-
-        assertEquals(setOf("track-1"), favorited.favoriteTrackIds)
-        assertEquals(emptySet<String>(), favorited.toggleFavorite("track-1").favoriteTrackIds)
+    fun favoriteToggleAddsThenRemovesTrackId() = runBlocking {
+        val repository = LocalFavoritesRepository(JsonFavoritesDataSource(Fixture()))
+        fun snapshot() = AppUiState(favoriteDates = repository.state.value.datesByTrack())
+        repository.add(Favorite("track-1", 1))
+        assertEquals(setOf("track-1"), snapshot().favoriteTrackIds)
+        repository.remove("track-1")
+        assertEquals(emptySet<String>(), snapshot().favoriteTrackIds)
     }
 
     @Test

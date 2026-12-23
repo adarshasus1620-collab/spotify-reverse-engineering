@@ -74,6 +74,7 @@ import com.tgknight.privatemusic.core.model.Track
 import com.tgknight.privatemusic.core.navigation.AppDestination
 import com.tgknight.privatemusic.feature.discovery.CollectionDialog
 import com.tgknight.privatemusic.feature.discovery.MenuAction
+import com.tgknight.privatemusic.feature.library.LocalLibrary
 
 @Composable
 internal fun PlayerScreen(
@@ -99,7 +100,7 @@ internal fun PlayerScreen(
                 stringResource(R.string.track_metadata, track.artist, track.album),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            MenuAction(
+            if (LocalLibrary.current.enabled(track.id)) MenuAction(
                 stringResource(if (favorite) R.string.unfavorite_track else R.string.favorite_track, track.title),
                 if (favorite) MusicGlyph.Heart else MusicGlyph.HeartOutline
             ) {

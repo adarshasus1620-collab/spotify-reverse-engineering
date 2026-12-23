@@ -1,7 +1,8 @@
 package com.tgknight.privatemusic.core.storage
 
+import com.tgknight.privatemusic.core.model.Playlist
 import com.tgknight.privatemusic.data.library.LocalPlaylistRepository
-import com.tgknight.privatemusic.domain.library.PlaylistStorageState
+import com.tgknight.privatemusic.domain.library.DocumentState
 import com.tgknight.privatemusic.domain.library.StorageException
 import com.tgknight.privatemusic.domain.library.StorageProblem
 import java.io.IOException
@@ -17,8 +18,8 @@ internal class Fixture(vararg initial: Pair<String, ByteArray>) : StorageFiles {
     var hook: (String) -> Unit = {}
     val source = JsonPlaylistDataSource(this)
     val repo = LocalPlaylistRepository(source)
-    val ready get() = repo.state.value as PlaylistStorageState.Ready
-    val problem get() = (repo.state.value as PlaylistStorageState.Blocked).problem
+    val ready get() = repo.state.value as DocumentState.Ready
+    val problem get() = (repo.state.value as DocumentState.Blocked).problem
     var writes = 0
     var lastRename: String? = null
 
@@ -70,7 +71,7 @@ class PlaylistRecoveryTest {
     fun freshInstallAndUnreadableDirectoryAreDistinct() = runBlocking {
         val fixture = Fixture()
         fixture.repo.load()
-        assertEquals(PlaylistStorageState.Ready(emptyList(), 0), fixture.ready)
+        assertEquals(DocumentState.Ready(emptyList<Playlist>(), 0), fixture.ready)
         assertEquals(0, fixture.writes)
         fixture.hook = { if (it == "read:$PRIMARY") throw IOException() }
         fixture.repo.load()
@@ -83,12 +84,12 @@ class PlaylistRecoveryTest {
     fun migrationIsDeferredUntilRealMutationAndPreservesTheWholeLegacyFile() = runBlocking {
         val fixture = Fixture(PRIMARY to legacy)
         fixture.repo.load()
-        val original = fixture.ready.playlists
+        val original = fixture.ready.entries
         fixture.repo.addTrack("p2", "preview-3")
         assertEquals(0, fixture.writes)
         val created = fixture.repo.create("  Mix  ")
         assertEquals("Mix", created.name)
-        assertEquals(original + created, fixture.ready.playlists)
+        assertEquals(original + created, fixture.ready.entries)
         assertArrayEquals(legacy, fixture.disk[PREVIOUS])
         val reopened = LocalPlaylistRepository(JsonPlaylistDataSource(fixture))
         reopened.load()
@@ -102,7 +103,7 @@ class PlaylistRecoveryTest {
     fun validCommittedDocumentWinsOverPendingMutation() = runBlocking {
         val fixture = Fixture(PRIMARY to legacy, LEGACY_TEMP to "[]".toByteArray())
         fixture.repo.load()
-        assertEquals(2, fixture.ready.playlists.size)
+        assertEquals(2, fixture.ready.entries.size)
         assertEquals(0, fixture.writes)
         assertTrue(LEGACY_TEMP in fixture.disk)
     }
@@ -195,7 +196,7 @@ class PlaylistRecoveryTest {
 
     @Test
     fun futureSchemaIsProtectedEvenWhenTheRemainderIsTruncated() = runBlocking {
-        val source = """{"schemaVersion":2,"playlists":[""".toByteArray()
+        val source = """{"schemaVersion":3,"playlists":[""".toByteArray()
         val fixture = Fixture(PRIMARY to source, PREVIOUS to legacy)
         fixture.repo.load()
         assertEquals(StorageProblem.UNSUPPORTED, fixture.problem)

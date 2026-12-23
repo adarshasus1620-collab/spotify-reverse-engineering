@@ -1,7 +1,6 @@
 package com.tgknight.privatemusic.core.storage
 
 import com.tgknight.privatemusic.data.library.LocalPlaylistRepository
-import com.tgknight.privatemusic.domain.library.PlaylistStorageState
 import com.tgknight.privatemusic.domain.library.StorageException
 import com.tgknight.privatemusic.domain.library.StorageProblem
 import java.io.IOException
@@ -30,7 +29,7 @@ class PlaylistTransactionTest {
             assertEquals(0L, fixture.ready.revision)
             fixture.hook = {}
             fixture.repo.load()
-            assertEquals(2, fixture.ready.playlists.size)
+            assertEquals(2, fixture.ready.entries.size)
         }
     }
 
@@ -39,7 +38,7 @@ class PlaylistTransactionTest {
         val fixture = Fixture(PRIMARY to legacy, PREVIOUS to legacy)
         fixture.hook = { if (it == "partial") throw StorageException(StorageProblem.FULL) }
         expectFailure(StorageProblem.FULL) { fixture.repo.delete("p2") }
-        assertEquals(2, fixture.ready.playlists.size)
+        assertEquals(2, fixture.ready.entries.size)
         assertArrayEquals(legacy, fixture.disk[PRIMARY])
         assertArrayEquals(legacy, fixture.disk[PREVIOUS])
     }
@@ -57,7 +56,7 @@ class PlaylistTransactionTest {
         }
         expectFailure(StorageProblem.WRITE_FAILED) { fixture.repo.delete("p2") }
         assertArrayEquals(legacy, fixture.disk[PRIMARY])
-        assertEquals(2, fixture.ready.playlists.size)
+        assertEquals(2, fixture.ready.entries.size)
     }
 
     @Test
@@ -65,8 +64,8 @@ class PlaylistTransactionTest {
         val fixture = Fixture(PRIMARY to legacy)
         fixture.hook = { if (it == "after:$PRIMARY") throw IOException() }
         val created = fixture.repo.create("reconciled")
-        assertEquals(1, fixture.ready.playlists.count { it.id == created.id })
-        assertEquals(fixture.ready.playlists, PlaylistJsonCodec.decode(fixture.disk.getValue(PRIMARY)).playlists)
+        assertEquals(1, fixture.ready.entries.count { it.id == created.id })
+        assertEquals(fixture.ready.entries, PlaylistJsonCodec.decode(fixture.disk.getValue(PRIMARY)).entries)
         assertEquals(1L, fixture.ready.revision)
     }
 
@@ -83,7 +82,7 @@ class PlaylistTransactionTest {
         fixture.hook = {}
         fixture.repo.load()
         assertEquals(1L, fixture.ready.revision)
-        assertEquals(1, fixture.ready.playlists.count { it.name == "pending" })
+        assertEquals(1, fixture.ready.entries.count { it.name == "pending" })
         fixture.repo.addTrack("p1", "preview-5")
         assertEquals(2L, fixture.ready.revision)
         assertArrayEquals(bytes, fixture.disk[PREVIOUS])
@@ -109,9 +108,9 @@ class PlaylistTransactionTest {
         (0..59).map { i -> async { clients[i % 2].addTrack(id, "track-${i % 20}") } }.awaitAll()
         val snapshot = fixture.ready
         assertEquals(44L, snapshot.revision)
-        assertEquals(24, snapshot.playlists.size)
-        assertEquals(20, snapshot.playlists.single { it.id == id }.trackIds.distinct().size)
-        assertEquals(snapshot.playlists, PlaylistJsonCodec.decode(fixture.disk.getValue(PRIMARY)).playlists)
+        assertEquals(24, snapshot.entries.size)
+        assertEquals(20, snapshot.entries.single { it.id == id }.trackIds.distinct().size)
+        assertEquals(snapshot.entries, PlaylistJsonCodec.decode(fixture.disk.getValue(PRIMARY)).entries)
         assertEquals(setOf(PRIMARY, PREVIOUS), fixture.disk.keys)
     }
 
@@ -127,8 +126,8 @@ class PlaylistTransactionTest {
         }
         fixture.repo.delete("p1")
         add.await()
-        assertFalse(fixture.ready.playlists.any { it.id == "p1" })
-        assertEquals(1, fixture.ready.playlists.size)
+        assertFalse(fixture.ready.entries.any { it.id == "p1" })
+        assertEquals(1, fixture.ready.entries.size)
     }
 
     @Test
@@ -161,7 +160,7 @@ class PlaylistTransactionTest {
         assertTrue(job.isCancelled)
         assertEquals(if (committed) 1L else 0L, fixture.ready.revision)
         val stored = PlaylistJsonCodec.decode(fixture.disk.getValue(PRIMARY))
-        assertEquals(fixture.ready.playlists, stored.playlists)
-        assertEquals(committed, stored.playlists.any { it.name == "cancelled" })
+        assertEquals(fixture.ready.entries, stored.entries)
+        assertEquals(committed, stored.entries.any { it.name == "cancelled" })
     }
 }

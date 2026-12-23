@@ -30,6 +30,7 @@ import com.tgknight.privatemusic.core.designsystem.components.MusicIcon
 import com.tgknight.privatemusic.core.designsystem.components.PlaybackSlider
 import com.tgknight.privatemusic.core.model.Track
 import com.tgknight.privatemusic.feature.discovery.durationLabel
+import com.tgknight.privatemusic.feature.library.LocalLibrary
 
 // Queue keeps its original plain close action.
 @Composable
@@ -65,7 +66,7 @@ internal fun PlayerControls(
             PlayerGlassButton(
                 if (favorite) MusicGlyph.Heart else MusicGlyph.HeartOutline,
                 stringResource(if (favorite) R.string.unfavorite_track else R.string.favorite_track, track.title),
-                selected = favorite, onClick = onFavorite
+                selected = favorite, onClick = onFavorite.takeIf { LocalLibrary.current.enabled(track.id) }
             )
         }
 

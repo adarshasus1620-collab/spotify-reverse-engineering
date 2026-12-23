@@ -1,7 +1,7 @@
 package com.tgknight.privatemusic.core.storage
 
 import com.tgknight.privatemusic.data.library.LocalPlaylistRepository
-import com.tgknight.privatemusic.domain.library.PlaylistStorageState
+import com.tgknight.privatemusic.domain.library.DocumentState
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.Files
@@ -51,7 +51,7 @@ class PlaylistFilesystemTest {
         assertArrayEquals(migrated, disk.read(PREVIOUS))
         val last = reopen()
         last.load()
-        assertEquals(2L, (last.state.value as PlaylistStorageState.Ready).revision)
+        assertEquals(2L, (last.state.value as DocumentState.Ready).revision)
         assertEquals(setOf(PRIMARY, PREVIOUS), disk.names().toSet())
     }
 }

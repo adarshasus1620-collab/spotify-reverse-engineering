@@ -59,6 +59,7 @@ import com.tgknight.privatemusic.core.designsystem.components.MusicIcon
 import com.tgknight.privatemusic.core.designsystem.components.MusicTrackRow
 import com.tgknight.privatemusic.core.designsystem.glass.LiquidGlassSurface
 import com.tgknight.privatemusic.core.model.Track
+import com.tgknight.privatemusic.feature.library.FavoriteButton
 
 @Composable
 internal fun trackCount(count: Int) = pluralStringResource(R.plurals.track_count, count, count)
@@ -184,7 +185,10 @@ internal fun CollectionCell(
     if (grid) {
         Column(action.padding(if (selected) 4.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             CollectionArtwork(entry.tracks, Modifier.fillMaxWidth().aspectRatio(1f), artist)
-            caption()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { caption() }
+                if (entry.kind == CollectionKind.SONGS) FavoriteButton(entry.tracks.first()) else trailing()
+            }
         }
     } else {
         Row(
@@ -194,7 +198,7 @@ internal fun CollectionCell(
         ) {
             CollectionArtwork(entry.tracks, Modifier.size(54.dp), artist)
             Box(Modifier.weight(1f)) { caption() }
-            trailing()
+            if (entry.kind == CollectionKind.SONGS) FavoriteButton(entry.tracks.first()) else trailing()
         }
     }
 }
@@ -223,7 +227,7 @@ internal fun GroupTracks(entry: CollectionEntry, onDismiss: () -> Unit, onTrack:
             MusicTrackRow(track, onClick = {
                 onDismiss()
                 onTrack(track)
-            })
+            }) { FavoriteButton(track) }
         }
         MenuAction(stringResource(R.string.close), MusicGlyph.Clear, onClick = onDismiss)
     }

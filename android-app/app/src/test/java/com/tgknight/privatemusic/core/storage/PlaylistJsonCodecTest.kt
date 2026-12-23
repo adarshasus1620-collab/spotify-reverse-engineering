@@ -27,7 +27,7 @@ class PlaylistJsonCodecTest {
         assertEquals(listOf(
             Playlist("p2", "夜 🎧", listOf("preview-3", "unknown", "unknown"), 42L),
             Playlist("p1", "Other", emptyList(), 0L)
-        ), source.playlists)
+        ), source.entries)
         val migrated = source.copy(revision = 1)
         val first = PlaylistJsonCodec.encode(migrated)
         assertEquals(migrated, PlaylistJsonCodec.decode(first))
@@ -75,7 +75,7 @@ class PlaylistJsonCodecTest {
         val valid = """{"playlists":[],"revision":7,"schemaVersion":1}"""
         assertEquals(7L, PlaylistJsonCodec.decode(valid.toByteArray()).revision)
         rejected(valid.replace(":7", ":0"))
-        rejected(valid.replace(":1", ":2"), StorageProblem.UNSUPPORTED)
+        rejected(valid.replace(":1", ":3"), StorageProblem.UNSUPPORTED)
         rejected("""{"playlists":{"changed":true},"schemaVersion":42}""", StorageProblem.UNSUPPORTED)
         rejected(valid.replace("[]", "[],\"extra\":1"), StorageProblem.UNSUPPORTED)
         rejected(valid.replace(":7", ":7,\"revision\":8"))

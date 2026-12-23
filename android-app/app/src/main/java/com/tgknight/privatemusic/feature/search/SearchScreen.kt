@@ -43,6 +43,7 @@ import com.tgknight.privatemusic.core.designsystem.components.IOSSearchField
 import com.tgknight.privatemusic.core.designsystem.components.MusicSectionHeader
 import com.tgknight.privatemusic.core.model.Playlist
 import com.tgknight.privatemusic.core.model.Track
+import com.tgknight.privatemusic.domain.library.DocumentState
 import com.tgknight.privatemusic.feature.discovery.CollectionCell
 import com.tgknight.privatemusic.feature.discovery.CollectionEntry
 import com.tgknight.privatemusic.feature.discovery.CollectionKind
@@ -51,6 +52,8 @@ import com.tgknight.privatemusic.feature.discovery.GroupTracks
 import com.tgknight.privatemusic.feature.discovery.ScreenTitle
 import com.tgknight.privatemusic.feature.discovery.collectionEntries
 import com.tgknight.privatemusic.feature.home.previewTracks
+import com.tgknight.privatemusic.feature.library.LocalLibrary
+import com.tgknight.privatemusic.feature.library.StorageNotice
 
 private val searchFilters = listOf(
     CollectionKind.ALL, CollectionKind.SONGS, CollectionKind.ALBUMS,
@@ -73,8 +76,10 @@ internal fun SearchScreen(
     var filter by rememberSaveable { mutableStateOf(CollectionKind.ALL) }
     var groupKey by rememberSaveable { mutableStateOf<String?>(null) }
     val browse = query.isBlank() && filter == CollectionKind.ALL
-    val results = remember(browse, query, filter, playlists) {
-        if (browse) emptyList() else collectionEntries(filter, playlists, emptySet(), query)
+    val favorites = LocalLibrary.current.dates.keys
+    val waitingForPlaylists = filter == CollectionKind.PLAYLISTS && LocalLibrary.current.playlists !is DocumentState.Ready
+    val results = remember(browse, query, filter, playlists, favorites) {
+        if (browse) emptyList() else collectionEntries(filter, playlists, favorites, query)
     }
     val top = if (filter == CollectionKind.ALL && !browse) results.firstOrNull() else null
     val groups = remember(results, top) {
@@ -146,7 +151,9 @@ internal fun SearchScreen(
             item("filters", span = { GridItemSpan(maxLineSpan) }) {
                 FilterStrip(searchFilters, filter, ::selectFilter)
             }
-            if (results.isEmpty()) {
+            if (waitingForPlaylists) {
+                item("storage", span = { GridItemSpan(maxLineSpan) }) { Column { StorageNotice(false) } }
+            } else if (results.isEmpty()) {
                 item("empty", span = { GridItemSpan(maxLineSpan) }) {
                     Column(
                         Modifier.fillMaxWidth().padding(vertical = 32.dp),

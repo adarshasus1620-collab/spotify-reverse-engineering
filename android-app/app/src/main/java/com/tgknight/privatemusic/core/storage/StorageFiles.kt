@@ -20,11 +20,14 @@ internal interface StorageFiles {
     fun discardOwnStage(name: String): Boolean
 }
 
-internal class AndroidStorageFiles(private val app: Context) : StorageFiles {
+internal class AndroidStorageFiles(
+    private val app: Context,
+    private val spec: StorageDocumentSpec = StorageDocumentSpec.PLAYLISTS
+) : StorageFiles {
     private val root by lazy { app.filesDir ?: throw StorageException(StorageProblem.INACCESSIBLE) }
 
     private fun file(name: String): File {
-        require(name.startsWith("playlists.json") && '/' !in name)
+        require(spec.owns(name))
         return File(root, name)
     }
 
@@ -42,7 +45,7 @@ internal class AndroidStorageFiles(private val app: Context) : StorageFiles {
     }
 
     override fun names(): List<String> = access {
-        root.list()?.filter { it.startsWith("playlists.json") }
+        root.list()?.filter(spec::owns)
             ?: throw StorageException(StorageProblem.INACCESSIBLE)
     }
 
@@ -114,7 +117,7 @@ internal class AndroidStorageFiles(private val app: Context) : StorageFiles {
     }
 
     override fun discardOwnStage(name: String): Boolean = access {
-        require(name.startsWith(STAGE_PREFIX))
+        require(name.startsWith(spec.stagePrefix))
         file(name).delete()
     }
 }

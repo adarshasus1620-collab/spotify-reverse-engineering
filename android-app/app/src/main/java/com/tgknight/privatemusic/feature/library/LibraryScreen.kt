@@ -49,6 +49,7 @@ import com.tgknight.privatemusic.core.designsystem.components.MusicIcon
 import com.tgknight.privatemusic.core.designsystem.textAccent
 import com.tgknight.privatemusic.core.model.Playlist
 import com.tgknight.privatemusic.core.model.Track
+import com.tgknight.privatemusic.domain.library.DocumentState
 import com.tgknight.privatemusic.feature.discovery.CollectionCell
 import com.tgknight.privatemusic.feature.discovery.CollectionDialog
 import com.tgknight.privatemusic.feature.discovery.CollectionKind
@@ -56,6 +57,7 @@ import com.tgknight.privatemusic.feature.discovery.CollectionOrder
 import com.tgknight.privatemusic.feature.discovery.FilterStrip
 import com.tgknight.privatemusic.feature.discovery.GroupTracks
 import com.tgknight.privatemusic.feature.discovery.MenuAction
+import com.tgknight.privatemusic.feature.discovery.PreviewCatalog
 import com.tgknight.privatemusic.feature.discovery.ScreenTitle
 import com.tgknight.privatemusic.feature.discovery.collectionEntries
 import com.tgknight.privatemusic.feature.discovery.ordered
@@ -70,21 +72,27 @@ internal data class LibraryView(
     val kind: CollectionKind = CollectionKind.PLAYLISTS,
     val grid: Boolean = false,
     val playlistOrder: CollectionOrder = CollectionOrder.NEWEST,
-    val catalogOrder: CollectionOrder = CollectionOrder.ASCENDING
+    val catalogOrder: CollectionOrder = CollectionOrder.ASCENDING,
+    val favoriteOrder: CollectionOrder = CollectionOrder.NEWEST
 ) {
-    val order get() = if (kind == CollectionKind.PLAYLISTS) playlistOrder else catalogOrder
+    val order get() = when (kind) {
+        CollectionKind.PLAYLISTS -> playlistOrder
+        CollectionKind.FAVORITES -> favoriteOrder
+        else -> catalogOrder
+    }
 
     fun sortedBy(value: CollectionOrder) = if (kind == CollectionKind.PLAYLISTS) {
         copy(playlistOrder = value)
-    } else copy(catalogOrder = value)
+    } else if (kind == CollectionKind.FAVORITES) copy(favoriteOrder = value) else copy(catalogOrder = value)
 
     companion object {
         val Saver = listSaver<LibraryView, String>(
-            save = { listOf(it.kind.name, it.grid.toString(), it.playlistOrder.name, it.catalogOrder.name) },
+            save = { listOf(it.kind.name, it.grid.toString(), it.playlistOrder.name, it.catalogOrder.name, it.favoriteOrder.name) },
             restore = {
                 LibraryView(
                     CollectionKind.valueOf(it[0]), it[1].toBoolean(),
-                    CollectionOrder.valueOf(it[2]), CollectionOrder.valueOf(it[3])
+                    CollectionOrder.valueOf(it[2]), CollectionOrder.valueOf(it[3]),
+                    it.getOrNull(4)?.let(CollectionOrder::valueOf) ?: CollectionOrder.NEWEST
                 )
             }
         )
@@ -108,8 +116,14 @@ internal fun LibraryScreen(
     val spacing = layout.spacing
     val kind = view.kind
     val playlistMode = kind == CollectionKind.PLAYLISTS
-    val collection = remember(kind, playlists, favorites) {
-        collectionEntries(kind, playlists, favorites)
+    val library = LocalLibrary.current
+    val favoriteMode = kind == CollectionKind.FAVORITES
+    val status = if (favoriteMode) library.favorites else library.playlists
+    val missing = remember(favorites, favoriteMode) {
+        if (favoriteMode) favorites.filter { PreviewCatalog.resolve(it) == null }.toSet() else emptySet()
+    }
+    val collection = remember(kind, playlists, favorites, library.dates) {
+        collectionEntries(kind, playlists, favorites, favoriteDates = library.dates)
     }
     val entries = remember(collection, view.order) { collection.ordered(view.order) }
     var sorting by rememberSaveable { mutableStateOf(false) }
@@ -122,7 +136,7 @@ internal fun LibraryScreen(
     if (sorting) {
         CollectionDialog({ sorting = false }) {
             Text(stringResource(R.string.sort_by), style = MaterialTheme.typography.titleLarge)
-            val choices = if (playlistMode) CollectionOrder.entries
+            val choices = if (playlistMode || favoriteMode) CollectionOrder.entries
                 else listOf(CollectionOrder.ASCENDING, CollectionOrder.DESCENDING)
             for (option in choices) {
                 MenuAction(
@@ -194,8 +208,8 @@ internal fun LibraryScreen(
             }
         }
         if (playlistMode) {
-            item("session", span = { GridItemSpan(maxLineSpan) }) {
-                FavoritesLink(favorites.size) { change(view.copy(kind = CollectionKind.FAVORITES)) }
+            item("favoritesLink", span = { GridItemSpan(maxLineSpan) }) {
+                FavoritesLink(favorites.size.takeIf { library.favorites.visible != null }) { change(view.copy(kind = CollectionKind.FAVORITES)) }
             }
         } else {
             item("scope", span = { GridItemSpan(maxLineSpan) }) {
@@ -206,7 +220,18 @@ internal fun LibraryScreen(
                 )
             }
         }
-        if (entries.isEmpty()) {
+        if ((playlistMode || favoriteMode) && status !is DocumentState.Ready) {
+            item("storage", span = { GridItemSpan(maxLineSpan) }) {
+                Column { StorageNotice(favoriteMode) }
+            }
+        }
+        items(missing.toList(), key = { "unavailable/$it" }) { id ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.track_unavailable), Modifier.weight(1f))
+                FavoriteButton(id, stringResource(R.string.track_unavailable))
+            }
+        }
+        if (entries.isEmpty() && missing.isEmpty() && status is DocumentState.Ready) {
             item("empty", span = { GridItemSpan(maxLineSpan) }) {
                 Column(
                     Modifier.fillMaxWidth().padding(vertical = 24.dp),
@@ -249,7 +274,7 @@ internal fun LibraryScreen(
 }
 
 @Composable
-private fun FavoritesLink(count: Int, onClick: () -> Unit) {
+private fun FavoritesLink(count: Int?, onClick: () -> Unit) {
     Column {
         Row(
             Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(vertical = 8.dp),
@@ -263,7 +288,7 @@ private fun FavoritesLink(count: Int, onClick: () -> Unit) {
             ) { MusicIcon(MusicGlyph.Heart, tint = Color.White) }
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.sidebar_favorites), style = MaterialTheme.typography.titleSmall)
-                Text(trackCount(count), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(count?.let { trackCount(it) } ?: stringResource(if (LocalLibrary.current.favorites == DocumentState.Loading) R.string.loading_favorites else R.string.favorite_failed), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             MusicIcon(MusicGlyph.Chevron, Modifier.size(16.dp), MaterialTheme.colorScheme.onSurfaceVariant)
         }

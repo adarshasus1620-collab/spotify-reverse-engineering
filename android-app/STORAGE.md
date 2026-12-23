@@ -1,25 +1,36 @@
-# PrivateMusic storage • Phase C.1
+# PrivateMusic storage • Phase C.2
 
 ## Ownership and scope
 
-`PrivateMusicApplication` owns a single playlist repository and preference repository for the process. All playlist loads, recovery and changes share the same coroutine mutex on `Dispatchers.IO`. Compose observes committed snapshots through the ViewModel. A blocked repository retains its last verified snapshot when available and rejects mutations. Storage errors use typed codes and localized messages without logging playlist contents or media locations.
+`PrivateMusicApplication` owns one repository each for playlists, favorites and preferences. Each JSON document serializes loads, recovery and mutations with its own coroutine mutex on `Dispatchers.IO`. Compose observes committed snapshots through the ViewModel. A blocked repository retains its last verified snapshot when available and rejects mutations. Storage errors use typed codes and localized messages without logging playlist contents or media locations.
 
 Preferences stay in the existing `private_music_preferences` DataStore. The string keys `theme_mode` and `accent_color` keep their original enum values. Unknown values fall back independently in memory. A read failure triggers bounded retries and a manual retry option. Loading never writes defaults into the store.
 
-`MusicCatalogRepository` defines lookup by stable track ID or source identity and metadata upsert. `FavoritesRepository` defines observation and idempotent add and remove operations. Both are contracts only. Favorites remain session-only. Import, playback, queue persistence and history are outside C.1.
+`MusicCatalogRepository` retains the contract for stable IDs and source identity. `TrackResolver` resolves known IDs against the bundled catalog. References without metadata remain stored. Audio discovery, playback, history and queue persistence are deferred.
+
+## Favorites
+
+`filesDir/favorites.json` has its own revision, previous copy, staging files and recovery limits. The version 1 document contains at most 50,000 distinct nonblank IDs within the same 4 MiB byte limit. Timestamps are nonnegative integer milliseconds. Example with synthetic data
+
+```json
+{"schemaVersion":1,"revision":1,"favorites":[{"trackId":"preview-1","addedAtEpochMs":42}]}
+```
+
+Adding an existing entry preserves its original timestamp. Removing an absent ID performs no write. Removing a playlist or an occurrence never removes a favorite. Each collection can be read, restored and written independently. There is no cross-document transaction. Pre-C.2 session favorites were never stored and cannot be recovered after process death.
 
 ## Playlist format and migration
 
-The authoritative path stays at `filesDir/playlists.json`. Version 1 uses strict UTF-8 JSON. This example uses synthetic data.
+The authoritative path stays at `filesDir/playlists.json`. Version 2 uses strict UTF-8 JSON. This example uses synthetic data.
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "revision": 1,
   "playlists": [
     {
       "id": "p2",
       "name": "Mix",
+      "description": "For the drive home",
       "createdAtEpochMs": 42,
       "trackIds": ["preview-2", "unresolved:7"]
     }
@@ -27,7 +38,9 @@ The authoritative path stays at `filesDir/playlists.json`. Version 1 uses strict
 }
 ```
 
-The existing top-level array is read as revision zero. Opening it or adding an already present track leaves the original bytes unchanged. The first actual change saves an exact verified previous copy before publishing version 1. Later changes advance the revision once each. Reopening a migrated file does not migrate it again. After migration, use a reader that understands version 1. An older array-only build cannot safely edit the new format.
+Read the original array at revision zero and version 1 at its existing revision. Missing descriptions default to empty. A nonempty description is stored only in version 2, with a 500 UTF-16 unit limit. Loading, no-op edits and independent favorite changes leave playlist bytes unchanged. The first effective playlist change saves the exact preceding bytes and publishes version 2 with one revision increment. Older builds cannot edit upgraded documents. Future schemas block rollback and writes.
+
+Editing, removal, deletion from the UI and reordering compare the original playlist snapshot with the committed target while holding the lock. Reopen a stale draft against current data. Removal verifies the original index and ID. A reorder uses a permutation of original positions including repeated and unavailable IDs. Dragging and arrow actions update a draft. Only Save requests one playlist transaction. The ViewModel keeps drafts across configuration changes. Process death discards unsaved drafts.
 
 The codec preserves playlist order, unique nonblank identifiers, stored names, nonnegative creation timestamps and the complete ordered list of nonblank track IDs, including repetitions and unresolved references. It never filters references against the preview catalog. The revision is a positive signed 64-bit integer. An exhausted revision blocks the write.
 
@@ -36,7 +49,7 @@ Required fields are typed. Duplicate keys, duplicate playlist IDs, invalid Unico
 ## Transaction protocol
 
 1. Resolve the current snapshot under the mutex. Apply the mutation to that snapshot. Encode and decode the result and check equality before touching storage.
-2. Compare the primary bytes with the committed bytes. Refuse stale state. If there is a primary, save its exact bytes to `playlists.json.prev` using the same atomic protocol. Guard against overwriting a newer or unsupported previous copy. Preserve damaged previous bytes first.
+2. Compare the primary bytes with the committed bytes. Refuse stale state. If there is a primary, save its exact bytes to that document’s `.prev` path using the same atomic protocol. Guard against overwriting a newer or unsupported previous copy. Preserve damaged previous bytes first.
 3. Create a unique stage exclusively with mode 0600 in the destination directory. Write all bytes, sync and close the file, verify its contents and recheck the destination. Observe caller cancellation before replacing the primary.
 4. Use [Android Os.rename](https://developer.android.com/reference/android/system/Os) within that directory. Sync the parent directory and compare the destination with the intended bytes. There is no copy-over or delete-then-rename fallback.
 5. Publish the verified state before unlocking. Once replacement begins, reconciliation and publication finish even if the caller cancels. Cancellation alone cannot tell a caller whether the change committed. Read the current snapshot before taking further action.
@@ -56,7 +69,7 @@ On a replacement error, reread the destination under the same lock. Matching new
 | Empty previous copy or only one distinct valid staged candidate | Ask for confirmation. Warn specifically for an empty copy. Recheck candidate bytes before restoring. |
 | Conflicting candidates, unrecoverable corruption or exhausted retention space | Preserve evidence and stop. Retry only after the underlying condition is resolved. |
 
-All files share the app-private directory. One rotating `.prev` holds the preceding verified document, including the original array through the migration commit. A later mutation may rotate that copy. Up to three distinct `.recovery-<uuid>` archives preserve damaged bytes. At most four `.stage-<uuid>` files can coexist, including abandoned stages. The legacy `.tmp` is recognized separately. Failed writes may clean up their own scratch files. Existing remnants and archives are never silently evicted. A full cap can require manual recovery before another write. Recovery files can retain older playlist information after intentional edits or deletion.
+All files share the app-private directory. The following limits apply separately to each JSON document. One rotating `.prev` holds the preceding verified document, including the original array through the migration commit. A later mutation may rotate that copy. Up to three distinct `.recovery-<uuid>` archives preserve damaged bytes. At most four `.stage-<uuid>` files can coexist, including abandoned stages. The legacy `.tmp` is recognized separately. Failed writes may clean up their own scratch files. Existing remnants and archives are never silently evicted. A full cap can require manual recovery before another write. Recovery files can retain older playlist information after intentional edits or deletion.
 
 The manifest disables backup. The [backup rules](https://developer.android.com/identity/data/autobackup) exclude private files from backup and device transfer. Actual OEM behavior needs device validation. These files rely on the application sandbox and have no additional application-level encryption. Keep secrets out of playlist JSON.
 
@@ -70,6 +83,39 @@ Run the host checks from `android-app` with the Android Studio JDK.
 .\gradlew.bat :app:testDebugUnitTest :app:assembleDebug :app:lintDebug :app:compileDebugAndroidTestKotlin
 ```
 
-JVM tests cover codec validation, original bytes, recovery, synthetic write and sync failures, cancellation and concurrent edits. A temporary host directory exercises atomic moves. Directory sync is modeled there. The two Android storage tests use an isolated temporary directory and exercise the platform file operations. Compilation alone does not validate Android filesystem behavior.
+JVM tests cover codec validation, original bytes, recovery, synthetic write and sync failures, cancellation and concurrent edits. A temporary host directory exercises atomic moves. Directory sync is modeled there. The Android storage tests use an isolated temporary directory and exercise the platform file operations. Compilation alone does not validate Android filesystem behavior.
 
-After explicit device approval, run the isolated storage tests and check an in-place upgrade with known legacy data. Verify unchanged playlist order, references, timestamps and preferences on first open, then make an authorized test edit and verify persistence after restart. Exercise malformed data only in synthetic fixtures. Never clear installed application data for migration testing.
+After explicit device approval, run the isolated storage tests and check an in-place upgrade with known legacy data. Verify unchanged playlist order, references, timestamps and preferences on first open, then make an authorized test edit and verify persistence after restart. Verify favorite add and removal, both metadata fields, removal of a single occurrence, drag and arrow ordering, draft cancellation and restart. Exercise malformed data only in synthetic fixtures. Never clear installed application data for migration testing.
+
+## Phase C.2 host verification
+
+23 December 2026 · baseline `22e86cb` · Android Studio JDK · debug variant
+
+The shared storage checkpoint passed all 115 baseline JVM cases before the favorites or schema changes. Favorites added 17 cases, migration and playlist edits added 17, and library integration added 15. The final four-task rerun passed 164 JVM tests with zero failures, errors or skips. All 115 baseline case names were present. The two future-schema fixtures now use version 3 because version 2 has a reader. The favorite toggle regression now exercises the persisted add and remove operations.
+
+Lint reported zero errors and ten existing warnings. The 15,249,760-byte debug APK passed host signature verification. All 41 instrumentation cases compiled. No Android tests ran during C.2. See [device acceptance](UI-VERIFICATION.md#phase-c2-device-acceptance).
+
+### Phase C.2 changed files
+
+Paths in the table use source sets relative to `android-app/app/src`. Kotlin paths omit `java/com/tgknight/privatemusic`. The two pre-existing untracked technical reports are excluded.
+
+| Area | Files |
+|---|---|
+| Repository root | `README.md` |
+| android-app | `DISCOVERY.md`, `NAVIGATION.md`, `STORAGE.md`, `UI-VERIFICATION.md` |
+| androidTest | `LibraryManagementDeviceTest.kt` (new), `PlaylistStorageDeviceTest.kt` |
+| main | `PrivateMusicApplication.kt` |
+| main/core/model | `Track.kt` |
+| main/core/storage | `AtomicJsonDocumentStore.kt` (new), `AtomicJsonFile.kt`, `FavoritesJsonCodec.kt` (new), `JsonPlaylistDataSource.kt`, `PlaylistJsonCodec.kt`, `StorageDocumentSpec.kt` (new), `StorageFiles.kt`, `StrictJson.kt` (new) |
+| main/data/library | `LocalFavoritesRepository.kt` (new), `LocalPlaylistRepository.kt` |
+| main/domain/library | `DocumentState.kt` (new), `FavoritesRepository.kt` (new), `MusicCatalogRepository.kt`, `PlaylistEdits.kt` (new), `PlaylistRepository.kt`, `PlaylistRules.kt` |
+| main/feature/discovery | `CollectionComponents.kt`, `Collections.kt`, `TrackResolver.kt` (new) |
+| main/feature/home | `HomeScreen.kt` |
+| main/feature/library | `LibraryActions.kt` (new), `LibraryScreen.kt`, `PlaylistDetailsScreen.kt`, `PlaylistDialog.kt`, `PlaylistReorder.kt` (new) |
+| main/feature/navigation | `AppViewModel.kt`, `MusicSidebar.kt`, `PrivateMusicApp.kt` |
+| main/feature/player | `PlayerControls.kt`, `PlayerScreen.kt`, `QueueScreen.kt` |
+| main/feature/search | `SearchScreen.kt` |
+| main/res/values | `settings.xml`, `strings.xml` |
+| test/core/storage | `FavoritesStorageTest.kt` (new), `PlaylistEditsTest.kt` (new), `PlaylistFilesystemTest.kt`, `PlaylistJsonCodecTest.kt`, `PlaylistRecoveryTest.kt`, `PlaylistTestFiles.kt` (new), `PlaylistTransactionTest.kt` |
+| test/feature/library | `LibraryManagementTest.kt` (new) |
+| test/feature/navigation | `AppUiStateTest.kt`, `PlaylistDialogTest.kt` |

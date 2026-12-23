@@ -25,8 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.tgknight.privatemusic.R
@@ -37,6 +37,7 @@ import com.tgknight.privatemusic.core.designsystem.components.MusicTrackRow
 import com.tgknight.privatemusic.core.model.Track
 import com.tgknight.privatemusic.feature.discovery.durationLabel
 import com.tgknight.privatemusic.feature.home.previewTracks
+import com.tgknight.privatemusic.feature.library.FavoriteButton
 
 internal fun upcomingPreviews(selectedId: String): List<Track> = previewTracks.filterNot { it.id == selectedId }
 
@@ -81,7 +82,7 @@ internal fun QueueScreen(
                         actionLabel = stringResource(R.string.close_queue),
                         subtitle = stringResource(R.string.track_metadata, selected.artist, selected.durationLabel())
                     ) {
-                        MusicIcon(MusicGlyph.Check, tint = Color.White)
+                        FavoriteButton(selected)
                     }
                     Text(
                         stringResource(R.string.preview_unavailable), color = secondary,
@@ -94,9 +95,10 @@ internal fun QueueScreen(
                     )
                 }
                 items(upcoming, key = { it.id }) { track ->
-                    MusicTrackRow(track, onClick = { onTrackSelected(track) }, secondary = secondary) {
-                        Text(track.durationLabel(), style = MaterialTheme.typography.bodySmall, color = secondary)
-                    }
+                    MusicTrackRow(
+                        track, onClick = { onTrackSelected(track) }, secondary = secondary,
+                        subtitle = stringResource(R.string.track_metadata, track.artist, track.durationLabel())
+                    ) { FavoriteButton(track) }
                 }
             }
         }

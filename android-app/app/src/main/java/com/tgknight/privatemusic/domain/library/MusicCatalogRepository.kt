@@ -12,12 +12,3 @@ interface MusicCatalogRepository {
     suspend fun findBySource(sourceId: String, sourceReference: String): CatalogEntry?
     suspend fun upsert(entries: List<CatalogEntry>)
 }
-
-data class Favorite(val trackId: String, val addedAtEpochMs: Long)
-
-interface FavoritesRepository {
-    val favorites: Flow<List<Favorite>>
-    // Idempotent operations let callers retry without reversing their intention.
-    suspend fun add(favorite: Favorite)
-    suspend fun remove(trackId: String)
-}

@@ -13,6 +13,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,11 +31,17 @@ import androidx.compose.ui.unit.dp
 import com.tgknight.privatemusic.R
 import com.tgknight.privatemusic.core.designsystem.textAccent
 import com.tgknight.privatemusic.core.model.Playlist
+import com.tgknight.privatemusic.domain.library.PlaylistEdit
 import com.tgknight.privatemusic.domain.library.PlaylistRules
 import com.tgknight.privatemusic.feature.discovery.CollectionDialog
+import com.tgknight.privatemusic.feature.discovery.PreviewCatalog
 
 data class PlaylistDialogState(
     val name: String = "",
+    val editing: Playlist? = null,
+    val description: String = "",
+    val removal: PlaylistEdit.Remove? = null,
+    val positions: List<Int>? = null,
     val deleteTarget: Playlist? = null,
     val saving: Boolean = false,
     @param:StringRes val error: Int? = null
@@ -60,8 +67,14 @@ internal fun PlaylistDialog(
     onChange: (PlaylistDialogState?) -> Unit,
     onConfirm: () -> Unit
 ) {
+    if (state.positions != null) {
+        PlaylistReorder(state, onChange, onConfirm)
+        return
+    }
     val target = state.deleteTarget
     val action = when {
+        state.removal != null -> R.string.remove_track
+        state.editing != null -> R.string.save_changes
         target != null && state.saving -> R.string.playlist_deleting
         target != null -> R.string.playlist_delete_confirm
         state.saving -> R.string.playlist_creating
@@ -74,10 +87,18 @@ internal fun PlaylistDialog(
     val colors = MaterialTheme.colorScheme
     CollectionDialog({ if (!state.saving) onChange(null) }) {
         Text(
-            stringResource(if (target == null) R.string.playlist_new else R.string.playlist_delete),
+            stringResource(when {
+                state.removal != null -> R.string.remove_track
+                state.editing != null -> R.string.edit_playlist
+                target != null -> R.string.playlist_delete
+                else -> R.string.playlist_new
+            }),
             Modifier.padding(bottom = 16.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge
         )
-        if (target == null) {
+        if (state.removal != null) {
+            val title = PreviewCatalog.resolve(state.removal.trackId)?.title ?: stringResource(R.string.track_unavailable)
+            Text(stringResource(R.string.remove_confirm, title, state.removal.index + 1, state.editing!!.name))
+        } else if (target == null) {
             val label = stringResource(R.string.playlist_name)
             BasicTextField(
                 value = state.name,
@@ -86,7 +107,7 @@ internal fun PlaylistDialog(
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
                 cursorBrush = SolidColor(colors.primary),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardOptions = KeyboardOptions(imeAction = if (state.editing == null) ImeAction.Done else ImeAction.Next),
                 keyboardActions = KeyboardActions(onDone = { if (!state.saving) onConfirm() }),
                 modifier = Modifier.fillMaxWidth()
                     .background(colors.surfaceVariant, RoundedCornerShape(14.dp))
@@ -98,6 +119,19 @@ internal fun PlaylistDialog(
                     }
                 }
             )
+            Text(stringResource(R.string.edit_count, state.name.length, PlaylistRules.MAX_NAME_LENGTH),
+                style = MaterialTheme.typography.bodySmall)
+            if (state.editing != null) {
+                OutlinedTextField(
+                    value = state.description,
+                    onValueChange = { onChange(state.copy(description = it, error = null)) },
+                    label = { Text(stringResource(R.string.playlist_description)) },
+                    minLines = 2, maxLines = 5, enabled = !state.saving,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(stringResource(R.string.edit_count, state.description.length, PlaylistRules.MAX_DESCRIPTION_LENGTH),
+                    style = MaterialTheme.typography.bodySmall)
+            }
         } else {
             Text(stringResource(R.string.playlist_delete_prompt, target.name))
         }
