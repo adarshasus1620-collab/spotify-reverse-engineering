@@ -17,11 +17,11 @@
     <string name="privacy_summary">Storage, accounts and network access</string>
     <string name="settings_playback">Playback</string>
     <string name="audio_title">Audio playback</string>
-    <string name="audio_detail">Preview only. You can browse tracks and view their artwork. Audio is unavailable.</string>
+    <string name="audio_detail">Browse imported tracks and previews. Audio playback is unavailable.</string>
     <string name="providers_title">Music services</string>
     <string name="providers_detail">No external providers are connected.</string>
     <string name="settings_about">About</string>
-    <string name="app_detail">Search and playlists use the five preview tracks included with the app.</string>
+    <string name="app_detail">Search and playlists support imported music and five bundled previews.</string>
     <string name="motion_title">Motion</string>
     <string name="motion_full">Standard</string>
     <string name="motion_reduced">Reduced</string>
@@ -30,10 +30,10 @@
     <string name="privacy_title">Privacy dashboard</string>
     <string name="settings_back">Back to settings</string>
     <string name="local_title">On this device</string>
-    <string name="local_summary">Browse the preview catalog and manage playlists without an account or internet access.</string>
+    <string name="local_summary">Music metadata, playlists and favorites stay on this device. No account is required.</string>
     <string name="privacy_data">Your data</string>
     <string name="privacy_storage">Local storage</string>
-    <string name="privacy_storage_detail">Playlists are saved as JSON in app-private storage. DataStore keeps your theme and accent on this device.</string>
+    <string name="privacy_storage_detail">Private JSON stores playlists, catalog tags and source references. Cover thumbnails are cached locally. DataStore keeps your theme and accent. Music files remain in their original locations.</string>
     <string name="privacy_session">Favorites</string>
     <string name="privacy_session_detail">Favorite track IDs and the dates you added them are saved in a separate private JSON file on this device.</string>
     <string name="privacy_backup">Backup and transfer</string>
@@ -44,7 +44,7 @@
     <string name="privacy_telemetry">Telemetry and ads</string>
     <string name="privacy_telemetry_detail">PrivateMusic includes no analytics, telemetry or advertising SDKs.</string>
     <string name="privacy_network">Internet access</string>
-    <string name="privacy_network_detail">This build requests no Internet permission. Search runs locally and makes no provider requests.</string>
+    <string name="privacy_network_detail">PrivateMusic requests no Internet permission. Search runs locally. System document providers can have their own network behavior.</string>
     <string name="privacy_filtering">Request filtering</string>
     <string name="privacy_filter_status">Unavailable</string>
     <string name="privacy_filter_detail">The app has a basic HTTPS address check. It does not intercept requests or block trackers.</string>

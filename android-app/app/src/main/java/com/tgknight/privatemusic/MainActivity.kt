@@ -10,6 +10,11 @@ import com.tgknight.privatemusic.feature.navigation.AppViewModel
 import com.tgknight.privatemusic.feature.navigation.PrivateMusicApp
 
 class MainActivity : ComponentActivity() {
+    override fun onResume() {
+        super.onResume()
+        (application as PrivateMusicApplication).imports.refresh()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Keep the branded starting window out of the Compose content background.
         setTheme(R.style.Theme_PrivateMusic)

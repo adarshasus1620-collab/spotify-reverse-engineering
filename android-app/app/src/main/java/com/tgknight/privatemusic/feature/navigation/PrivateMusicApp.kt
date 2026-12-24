@@ -49,7 +49,24 @@ import com.tgknight.privatemusic.feature.settings.SettingsScreen
 
 @Composable
 fun PrivateMusicApp(appViewModel: AppViewModel, onDarkThemeChanged: (Boolean) -> Unit) {
-    val state by appViewModel.state.collectAsState()
+    val base by appViewModel.state.collectAsState()
+    val storageState by appViewModel.owner.catalog.state.collectAsState()
+    val snapshot = storageState.visible?.entries?.singleOrNull()
+    val catalog by androidx.compose.runtime.produceState(
+        com.tgknight.privatemusic.feature.discovery.PreviewCatalog, snapshot
+    ) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            com.tgknight.privatemusic.feature.discovery.TrackResolver(
+                snapshot?.entries.orEmpty().map { it.track } + com.tgknight.privatemusic.feature.home.previewTracks,
+                snapshot?.aliases.orEmpty()
+            )
+        }
+    }
+    val dates = remember(catalog, base.favoriteDates) { catalog.favoriteDates(base.favoriteDates) }
+    val state = base.copy(favoriteDates = dates, selectedLocalTrack = base.selectedLocalTrack?.let { song ->
+        catalog.resolve(song.id) ?: song.copy(
+            availability = com.tgknight.privatemusic.core.model.TrackAvailability.UNVERIFIED)
+    })
     val darkTheme = when (state.preferences.themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.DARK -> true
@@ -101,14 +118,20 @@ fun PrivateMusicApp(appViewModel: AppViewModel, onDarkThemeChanged: (Boolean) ->
         fun deletePlaylist(playlist: Playlist) {
             appViewModel.changePlaylistDialog(PlaylistDialogState(deleteTarget = playlist))
         }
-        state.playlistDialog?.let {
-            PlaylistDialog(it, appViewModel::changePlaylistDialog, appViewModel::confirmPlaylistDialog)
-        }
         val actions = remember(state.favoriteDates, state.pendingFavorites, favorites, storage) {
             LibraryActions(state.favoriteDates, state.pendingFavorites, favorites, storage,
                 appViewModel::setFavorite, appViewModel::changePlaylistDialog, appViewModel::retryLibrary)
         }
-        CompositionLocalProvider(LocalLibrary provides actions) {
+        val openImport = com.tgknight.privatemusic.feature.importmusic.importMenu(appViewModel.owner, storageState)
+        CompositionLocalProvider(
+            LocalLibrary provides actions,
+            com.tgknight.privatemusic.feature.discovery.LocalCatalog provides catalog,
+            com.tgknight.privatemusic.feature.importmusic.LocalImport provides openImport,
+            com.tgknight.privatemusic.core.designsystem.artwork.LocalSongs provides snapshot
+        ) {
+            state.playlistDialog?.let {
+                PlaylistDialog(it, appViewModel::changePlaylistDialog, appViewModel::confirmPlaylistDialog)
+            }
             PlayerTransitionHost(
                 open = immersive,
                 onChange = { expand ->
@@ -124,7 +147,7 @@ fun PrivateMusicApp(appViewModel: AppViewModel, onDarkThemeChanged: (Boolean) ->
                             library = library.copy(kind = CollectionKind.PLAYLISTS)
                             appViewModel.openSidebarPlaylist(it)
                         },
-                        onTrack = appViewModel::openPreviewTrack,
+                        onTrack = appViewModel::openTrack,
                         onOpen = { appViewModel.navigate(AppDestination.Player) },
                         onCreate = { appViewModel.changePlaylistDialog(PlaylistDialogState()) }
                     ) { destination, contentPadding ->
@@ -138,7 +161,7 @@ fun PrivateMusicApp(appViewModel: AppViewModel, onDarkThemeChanged: (Boolean) ->
                                 },
                                 onPlaylist = ::openPlaylist,
                                 onSettings = { appViewModel.navigate(AppDestination.Settings) },
-                                onTrackSelected = appViewModel::openPreviewTrack
+                                onTrackSelected = appViewModel::openTrack
                             )
                             AppDestination.Search -> SearchScreen(
                                 padding = contentPadding,
@@ -146,7 +169,7 @@ fun PrivateMusicApp(appViewModel: AppViewModel, onDarkThemeChanged: (Boolean) ->
                                 playlists = state.playlists,
                                 onPlaylist = ::openPlaylist,
                                 onQueryChange = appViewModel::updateSearchQuery,
-                                onTrackSelected = appViewModel::openPreviewTrack
+                                onTrackSelected = appViewModel::openTrack
                             )
                             AppDestination.Library, is AppDestination.PlaylistDetails -> {
                                 val id = (destination as? AppDestination.PlaylistDetails)?.playlistId
@@ -160,7 +183,7 @@ fun PrivateMusicApp(appViewModel: AppViewModel, onDarkThemeChanged: (Boolean) ->
                                                 onCreatePlaylist = { appViewModel.changePlaylistDialog(PlaylistDialogState()) },
                                                 onOpenPlaylist = ::openPlaylist,
                                                 onDelete = ::deletePlaylist,
-                                                onTrackSelected = appViewModel::openPreviewTrack,
+                                                onTrackSelected = appViewModel::openTrack,
                                                 selectedId = id
                                             )
                                         }
@@ -171,7 +194,7 @@ fun PrivateMusicApp(appViewModel: AppViewModel, onDarkThemeChanged: (Boolean) ->
                                             PlaylistDetailsScreen(
                                                 state.playlists.firstOrNull { it.id == id }, contentPadding,
                                                 onDelete = ::deletePlaylist, onAddTrack = appViewModel::addTrackToPlaylist,
-                                                onBack = appViewModel::goBack, onTrackSelected = appViewModel::openPreviewTrack
+                                                onBack = appViewModel::goBack, onTrackSelected = appViewModel::openTrack
                                             )
                                         }
                                     }
@@ -199,7 +222,7 @@ fun PrivateMusicApp(appViewModel: AppViewModel, onDarkThemeChanged: (Boolean) ->
                     onNavigate = { if (immersive) appViewModel.navigate(it) },
                     onBack = { if (immersive) appViewModel.goBack() },
                     queueOpen = state.destination == AppDestination.Queue,
-                    onTrackSelected = appViewModel::openPreviewTrack
+                    onTrackSelected = appViewModel::openTrack
                 )
             }
         }

@@ -41,7 +41,7 @@ import com.tgknight.privatemusic.core.designsystem.LocalMusicMotion
 import com.tgknight.privatemusic.core.designsystem.MusicMotion
 import com.tgknight.privatemusic.core.designsystem.adaptive.LocalMusicLayout
 import com.tgknight.privatemusic.core.designsystem.artwork.ArtworkPalette
-import com.tgknight.privatemusic.core.designsystem.artwork.PreviewArtwork
+import com.tgknight.privatemusic.core.designsystem.artwork.trackPalette
 import com.tgknight.privatemusic.core.designsystem.components.ArtworkGradientBackground
 import com.tgknight.privatemusic.core.designsystem.components.MusicGlyph
 import com.tgknight.privatemusic.core.designsystem.components.MusicIcon
@@ -55,7 +55,7 @@ import com.tgknight.privatemusic.domain.library.PlaylistEdit
 import com.tgknight.privatemusic.feature.discovery.CollectionArtwork
 import com.tgknight.privatemusic.feature.discovery.CollectionDialog
 import com.tgknight.privatemusic.feature.discovery.MenuAction
-import com.tgknight.privatemusic.feature.discovery.PreviewCatalog
+import com.tgknight.privatemusic.feature.discovery.LocalCatalog
 import com.tgknight.privatemusic.feature.discovery.candidates
 import com.tgknight.privatemusic.feature.discovery.coverTracks
 import com.tgknight.privatemusic.feature.discovery.durationLabel
@@ -86,16 +86,17 @@ internal fun PlaylistDetailsScreen(
         }
         return
     }
-    val tracks = remember(playlist) { playlist.coverTracks() }
+    val catalog = LocalCatalog.current
+    val tracks = remember(playlist, catalog) { playlist.coverTracks(catalog) }
     var rowMenu by remember(playlist) { mutableStateOf<Int?>(null) }
     rowMenu?.let { position ->
         val id = playlist.trackIds[position]
-        val track = PreviewCatalog.resolve(id)
+        val track = catalog.resolve(id)
         val title = track?.title ?: stringResource(R.string.track_unavailable)
         CollectionDialog({ rowMenu = null }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                if (track != null || id in library.dates) FavoriteButton(id, title)
+                if (track != null || id in library.dates) FavoriteButton(track?.id ?: id, title)
             }
             if (library.playlists is DocumentState.Ready) {
                 MenuAction(stringResource(R.string.remove_track), MusicGlyph.Delete, MaterialTheme.colorScheme.error) {
@@ -106,7 +107,13 @@ internal fun PlaylistDetailsScreen(
             MenuAction(stringResource(R.string.close), MusicGlyph.Clear) { rowMenu = null }
         }
     }
-    val available = remember(playlist) { playlist.candidates() }
+    val available = remember(playlist, catalog) { playlist.candidates(catalog) }
+    var query by remember(playlist.id) { mutableStateOf("") }
+    val filtered by androidx.compose.runtime.produceState(available, available, query) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            available.filter { catalog.songLabels.getValue(it.id).contains(query.trim(), ignoreCase = true) }
+        }
+    }
     val scroll = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val motion = LocalMusicMotion.current
@@ -135,7 +142,7 @@ internal fun PlaylistDetailsScreen(
             if (library.playlists !is DocumentState.Ready) Column { StorageNotice(false) }
         }
         itemsIndexed(playlist.trackIds, key = { index, id -> "saved/$index/$id" }) { index, id ->
-            val track = PreviewCatalog.resolve(id)
+            val track = catalog.resolve(id)
             val label = track?.title ?: stringResource(R.string.track_unavailable)
             val options: @Composable () -> Unit = {
                 IconButton({ rowMenu = index }) {
@@ -152,7 +159,7 @@ internal fun PlaylistDetailsScreen(
                     track, { onTrackSelected(track) }, Modifier.padding(horizontal = margin),
                     subtitle = stringResource(R.string.track_metadata, track.artist, track.durationLabel())
                 ) {
-                    if (id in library.dates) FavoriteButton(track)
+                    if (track.id in library.dates) FavoriteButton(track)
                     options()
                 }
             }
@@ -161,12 +168,16 @@ internal fun PlaylistDetailsScreen(
             item("add") {
                 Column(Modifier.padding(horizontal = margin, vertical = 12.dp)) {
                     MusicSectionHeader(stringResource(R.string.add_songs))
+                    if (catalog.imported.isNotEmpty()) {
+                        com.tgknight.privatemusic.core.designsystem.components.IOSSearchField(query, { query = it })
+                        if (filtered.isEmpty()) Text(stringResource(R.string.no_results))
+                    }
                     if (playlist.trackIds.isEmpty()) {
                         Text(stringResource(R.string.playlist_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
-            items(available, key = { "add/${it.id}" }) { track ->
+            items(filtered, key = { "add/${it.id}" }) { track ->
                 MusicTrackRow(track, { onTrackSelected(track) }, Modifier.padding(horizontal = margin)) {
                     IconButton({ onAddTrack(playlist.id, track.id) }) {
                         MusicIcon(
@@ -190,7 +201,7 @@ private fun PlaylistHeader(
     onAdd: (() -> Unit)?
 ) {
     val colors = MaterialTheme.colorScheme
-    val seed = tracks.firstOrNull()?.let { PreviewArtwork.forTrack(it.id)?.palette }
+    val seed = tracks.firstOrNull()?.let { trackPalette(it) }
     val dominant = seed?.dominant ?: Color(0xFF76428B)
     val background = colors.background
     val palette = ArtworkPalette(
@@ -252,7 +263,7 @@ internal fun PlaylistOptions(
             Modifier.padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            CollectionArtwork(playlist.coverTracks(), Modifier.size(56.dp))
+            CollectionArtwork(playlist.coverTracks(LocalCatalog.current), Modifier.size(56.dp))
             Column(Modifier.weight(1f)) {
                 Text(playlist.name, style = MaterialTheme.typography.titleMedium)
                 Text(trackCount(playlist.trackIds.size), style = MaterialTheme.typography.bodySmall)

@@ -34,7 +34,7 @@ import com.tgknight.privatemusic.core.model.Playlist
 import com.tgknight.privatemusic.domain.library.PlaylistEdit
 import com.tgknight.privatemusic.domain.library.PlaylistRules
 import com.tgknight.privatemusic.feature.discovery.CollectionDialog
-import com.tgknight.privatemusic.feature.discovery.PreviewCatalog
+import com.tgknight.privatemusic.feature.discovery.LocalCatalog
 
 data class PlaylistDialogState(
     val name: String = "",
@@ -96,7 +96,7 @@ internal fun PlaylistDialog(
             Modifier.padding(bottom = 16.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge
         )
         if (state.removal != null) {
-            val title = PreviewCatalog.resolve(state.removal.trackId)?.title ?: stringResource(R.string.track_unavailable)
+            val title = LocalCatalog.current.resolve(state.removal.trackId)?.title ?: stringResource(R.string.track_unavailable)
             Text(stringResource(R.string.remove_confirm, title, state.removal.index + 1, state.editing!!.name))
         } else if (target == null) {
             val label = stringResource(R.string.playlist_name)

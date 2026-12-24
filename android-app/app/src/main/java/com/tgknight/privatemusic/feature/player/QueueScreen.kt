@@ -35,11 +35,13 @@ import com.tgknight.privatemusic.core.designsystem.components.MusicGlyph
 import com.tgknight.privatemusic.core.designsystem.components.MusicIcon
 import com.tgknight.privatemusic.core.designsystem.components.MusicTrackRow
 import com.tgknight.privatemusic.core.model.Track
+import com.tgknight.privatemusic.core.model.TrackOrigin
+import com.tgknight.privatemusic.core.designsystem.components.availabilityLabel
 import com.tgknight.privatemusic.feature.discovery.durationLabel
 import com.tgknight.privatemusic.feature.home.previewTracks
 import com.tgknight.privatemusic.feature.library.FavoriteButton
 
-internal fun upcomingPreviews(selectedId: String): List<Track> = previewTracks.filterNot { it.id == selectedId }
+internal fun upcomingPreviews(selectedId: String): List<Track> = if (selectedId.startsWith("local:")) emptyList() else previewTracks.filterNot { it.id == selectedId }
 
 @Composable
 internal fun QueueScreen(
@@ -85,12 +87,12 @@ internal fun QueueScreen(
                         FavoriteButton(selected)
                     }
                     Text(
-                        stringResource(R.string.preview_unavailable), color = secondary,
+                        stringResource(selected.availabilityLabel()), color = secondary,
                         style = MaterialTheme.typography.bodySmall
                     )
                     HorizontalDivider(Modifier.padding(vertical = 15.dp), thickness = 0.5.dp, color = Color.White.copy(alpha = 0.18f))
                     Text(
-                        stringResource(R.string.upcoming_previews), Modifier.semantics { heading() },
+                        stringResource(if (selected.origin == TrackOrigin.LOCAL) R.string.import_queue else R.string.upcoming_previews), Modifier.semantics { heading() },
                         style = MaterialTheme.typography.titleMedium
                     )
                 }

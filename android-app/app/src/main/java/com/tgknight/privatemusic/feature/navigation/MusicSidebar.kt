@@ -40,7 +40,7 @@ import com.tgknight.privatemusic.core.designsystem.components.MusicIcon
 import com.tgknight.privatemusic.core.designsystem.glass.LiquidGlassSurface
 import com.tgknight.privatemusic.core.model.Track
 import com.tgknight.privatemusic.core.navigation.AppDestination
-import com.tgknight.privatemusic.feature.discovery.PreviewCatalog
+import com.tgknight.privatemusic.feature.discovery.LocalCatalog
 
 @Composable
 internal fun MusicSidebar(
@@ -52,8 +52,9 @@ internal fun MusicSidebar(
     onCreate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val favoriteTracks = androidx.compose.runtime.remember(state.favoriteDates) {
-        state.favoriteTrackIds.mapNotNull(PreviewCatalog::resolve).sortedByDescending { state.favoriteDates[it.id] }
+    val catalog = LocalCatalog.current
+    val favoriteTracks = androidx.compose.runtime.remember(state.favoriteDates, catalog) {
+        state.favoriteTrackIds.mapNotNull(catalog::resolve).sortedByDescending { state.favoriteDates[it.id] }
     }
     val active = state.activeTab
     val selectedPlaylist = state.backStack.lastOrNull {

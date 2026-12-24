@@ -78,8 +78,13 @@ internal fun SearchScreen(
     val browse = query.isBlank() && filter == CollectionKind.ALL
     val favorites = LocalLibrary.current.dates.keys
     val waitingForPlaylists = filter == CollectionKind.PLAYLISTS && LocalLibrary.current.playlists !is DocumentState.Ready
-    val results = remember(browse, query, filter, playlists, favorites) {
-        if (browse) emptyList() else collectionEntries(filter, playlists, favorites, query)
+    val catalog = com.tgknight.privatemusic.feature.discovery.LocalCatalog.current
+    val results by androidx.compose.runtime.produceState(
+        emptyList<CollectionEntry>(), browse, query, filter, playlists, favorites, catalog
+    ) {
+        value = if (browse) emptyList() else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            collectionEntries(filter, playlists, favorites, query, catalog = catalog)
+        }
     }
     val top = if (filter == CollectionKind.ALL && !browse) results.firstOrNull() else null
     val groups = remember(results, top) {
@@ -137,6 +142,14 @@ internal fun SearchScreen(
                 }
                 val track = previewTracks.first { it.id == cover.trackId }
                 BrowseTile(stringResource(kind.label), track) { selectFilter(kind) }
+            }
+            if (catalog.recent.isNotEmpty()) {
+                item("recent", span = { GridItemSpan(maxLineSpan) }) {
+                    MusicSectionHeader(stringResource(R.string.import_recent), Modifier.padding(vertical = 12.dp))
+                }
+                items(catalog.recent, key = { it.id }) { song ->
+                    BrowseTile(song.title, song) { onTrackSelected(song) }
+                }
             }
             item("catalog", span = { GridItemSpan(maxLineSpan) }) {
                 MusicSectionHeader(stringResource(R.string.preview_catalog), Modifier.padding(top = 12.dp, bottom = 12.dp))

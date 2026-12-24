@@ -4,7 +4,7 @@ import androidx.annotation.StringRes
 import com.tgknight.privatemusic.R
 import com.tgknight.privatemusic.core.model.Playlist
 import com.tgknight.privatemusic.core.model.Track
-import com.tgknight.privatemusic.feature.home.previewTracks
+
 
 internal enum class CollectionKind(@param:StringRes val label: Int) {
     ALL(R.string.all_results),
@@ -29,17 +29,14 @@ internal data class CollectionEntry(
     val addedAt: Long? = null
 )
 
-private val albums by lazy { previewTracks.groupBy { it.album to it.artist } }
-private val artists by lazy { previewTracks.groupBy(Track::artist) }
-private val songLabels by lazy { previewTracks.associate { it.id to "${it.title} ${it.artist} ${it.album}" } }
 
-internal fun Playlist.coverTracks(): List<Track> =
-    trackIds.asSequence().mapNotNull(PreviewCatalog::resolve).take(4).toList()
+internal fun Playlist.coverTracks(catalog: TrackResolver = PreviewCatalog): List<Track> =
+    trackIds.asSequence().mapNotNull(catalog::resolve).take(4).toList()
 
 // Preserve the stored order. An unknown ID must never resolve to a different song.
-internal fun Playlist.knownTracks(): List<Track> = trackIds.mapNotNull(PreviewCatalog::resolve)
+internal fun Playlist.knownTracks(catalog: TrackResolver = PreviewCatalog): List<Track> = trackIds.mapNotNull(catalog::resolve)
 
-internal fun Playlist.candidates(): List<Track> = PreviewCatalog.candidates(trackIds)
+internal fun Playlist.candidates(catalog: TrackResolver = PreviewCatalog): List<Track> = catalog.candidates(trackIds)
 
 private val byName = compareBy(String.CASE_INSENSITIVE_ORDER, CollectionEntry::name)
 
@@ -56,37 +53,39 @@ internal fun collectionEntries(
     playlists: List<Playlist>,
     favorites: Set<String>,
     query: String = "",
-    favoriteDates: Map<String, Long> = emptyMap()
+    favoriteDates: Map<String, Long> = emptyMap(),
+    catalog: TrackResolver = PreviewCatalog
 ): List<CollectionEntry> {
     val term = query.trim()
     fun matches(text: String) = text.contains(term, ignoreCase = true)
     fun songs(source: List<Track>) = source.filter {
-        term.isEmpty() || matches(songLabels.getValue(it.id))
+        term.isEmpty() || matches(catalog.songLabels.getValue(it.id))
     }.map { CollectionEntry("song/${it.id}", it.title, CollectionKind.SONGS, listOf(it)) }
 
     return when (kind) {
         CollectionKind.ALL -> listOf(
             CollectionKind.SONGS, CollectionKind.ALBUMS, CollectionKind.PLAYLISTS, CollectionKind.ARTISTS
-        ).flatMap { collectionEntries(it, playlists, favorites, term) }
-        CollectionKind.SONGS -> songs(previewTracks)
-        CollectionKind.FAVORITES -> songs(previewTracks.filter { it.id in favorites }).map {
+        ).flatMap { collectionEntries(it, playlists, favorites, term, favoriteDates, catalog) }
+        CollectionKind.SONGS -> songs(catalog.tracks)
+        CollectionKind.FAVORITES -> songs(catalog.tracks.filter { it.id in favorites }).map {
             it.copy(addedAt = favoriteDates[it.tracks.single().id])
         }
         CollectionKind.PLAYLISTS -> playlists.filter { matches(it.name) || matches(it.description) }.map {
-            CollectionEntry("playlist/${it.id}", it.name, kind, it.coverTracks(), it)
+            CollectionEntry("playlist/${it.id}", it.name, kind, it.coverTracks(catalog), it)
         }
-        CollectionKind.ALBUMS -> albums
+        CollectionKind.ALBUMS -> catalog.albums
             .filterKeys { matches(it.first) }.map { (album, tracks) ->
                 CollectionEntry("album/${tracks.first().id}", album.first, kind, tracks)
             }
-        CollectionKind.ARTISTS -> artists
-            .filterKeys(::matches).map { (artist, tracks) ->
-                CollectionEntry("artist/$artist", artist, kind, tracks)
+        CollectionKind.ARTISTS -> catalog.artists
+            .filterKeys { matches(it.first) }.map { (artist, tracks) ->
+                CollectionEntry("artist/${artist.second}/${artist.first}", artist.first, kind, tracks)
             }
     }
 }
 
 internal fun Track.durationLabel(): String {
+    if (durationMs <= 0 && origin == com.tgknight.privatemusic.core.model.TrackOrigin.LOCAL) return "—"
     val seconds = durationMs / 1000
     return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
 }

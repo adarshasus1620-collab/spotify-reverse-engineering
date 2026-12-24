@@ -177,7 +177,9 @@ internal fun CollectionCell(
                 maxLines = if (largeText) Int.MAX_VALUE else if (grid) 1 else 2, overflow = TextOverflow.Ellipsis
             )
             Text(
-                subtitle, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+                if (entry.playlist != null) subtitle else entry.tracks.firstOrNull()?.let {
+                    com.tgknight.privatemusic.core.designsystem.components.sourceCaption(it, subtitle)
+                } ?: subtitle, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
                 maxLines = if (largeText) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis
             )
         }
@@ -222,12 +224,16 @@ internal fun CollectionDialog(onDismiss: () -> Unit, content: @Composable Column
 internal fun GroupTracks(entry: CollectionEntry, onDismiss: () -> Unit, onTrack: (Track) -> Unit) {
     CollectionDialog(onDismiss) {
         Text(entry.name, style = MaterialTheme.typography.titleLarge)
-        Text(stringResource(R.string.preview_catalog), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        entry.tracks.forEach { track ->
+        Text(stringResource(if (entry.tracks.first().origin == com.tgknight.privatemusic.core.model.TrackOrigin.LOCAL)
+            R.string.import_title else R.string.preview_catalog), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 360.dp)) {
+            items(entry.tracks.size, key = { entry.tracks[it].id }) { index ->
+            val track = entry.tracks[index]
             MusicTrackRow(track, onClick = {
                 onDismiss()
                 onTrack(track)
             }) { FavoriteButton(track) }
+            }
         }
         MenuAction(stringResource(R.string.close), MusicGlyph.Clear, onClick = onDismiss)
     }

@@ -1,6 +1,7 @@
 package com.tgknight.privatemusic.feature.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -89,7 +90,9 @@ internal fun HomeScreen(
         val featured = ((content - spacing.artworkGap) / 2).coerceIn(minOf(136.dp * scale, 238.dp), 238.dp)
         val small = (content / 3).coerceIn(minOf(102.dp * scale, 160.dp), 160.dp)
         val groups = remember(columns) { shortcuts.chunked(columns) }
-        val artists = remember { previewTracks.distinctBy(Track::artist) }
+        val catalog = com.tgknight.privatemusic.feature.discovery.LocalCatalog.current
+        val artists = remember(catalog) { catalog.tracks.distinctBy(Track::artist) }
+        val albums = remember(catalog) { catalog.albums.values.map { it.first() } }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
             item("welcome") {
                 Column(inset) {
@@ -110,7 +113,7 @@ internal fun HomeScreen(
                     }
                     ScreenTitle(stringResource(greeting))
                     Text(
-                        stringResource(R.string.preview_catalog), style = MaterialTheme.typography.bodyMedium,
+                        stringResource(if (catalog.imported.isEmpty()) R.string.preview_catalog else R.string.import_title), style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -120,8 +123,33 @@ internal fun HomeScreen(
                     groups.forEach { group ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             group.forEach { (kind, glyph) ->
-                                QuickLink(kind, glyph, Modifier.weight(1f)) { onCollection(kind) }
+                                QuickLink(kind.label, glyph, Modifier.weight(1f)) { onCollection(kind) }
                             }
+                        }
+                    }
+                }
+            }
+            item("import") {
+                com.tgknight.privatemusic.feature.importmusic.LocalImport.current?.let { open ->
+                    QuickLink(
+                        R.string.import_music, MusicGlyph.Device,
+                        inset.fillMaxWidth().padding(top = 12.dp)
+                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f), RoundedCornerShape(14.dp)),
+                        open
+                    )
+                }
+            }
+            if (catalog.recent.isNotEmpty()) {
+                item("recent") {
+                    MusicSectionHeader(stringResource(R.string.import_recent), inset.padding(top = 10.dp))
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = margin),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.artworkGap)
+                    ) {
+                        items(catalog.recent, key = { it.id }) { song ->
+                            com.tgknight.privatemusic.core.designsystem.components.ArtworkCard(
+                                song, song.title, song.artist, { onTrackSelected(song) }, Modifier.width(small)
+                            )
                         }
                     }
                 }
@@ -134,7 +162,7 @@ internal fun HomeScreen(
                     contentPadding = PaddingValues(horizontal = margin),
                     horizontalArrangement = Arrangement.spacedBy(spacing.artworkGap)
                 ) {
-                    items(previewTracks, key = { it.id }) { track ->
+                    items(albums, key = { it.id }) { track ->
                         Box(
                             Modifier.width(featured).heightIn(min = featured).clip(RoundedCornerShape(14.dp))
                                 .clickable(role = Role.Button) { onTrackSelected(track) },
@@ -171,7 +199,7 @@ internal fun HomeScreen(
                     ) {
                         items(playlists, key = { it.id }) { playlist ->
                             Column(Modifier.width(small).clickable(role = Role.Button) { onPlaylist(playlist) }) {
-                                val tracks = remember(playlist) { playlist.coverTracks() }
+                                val tracks = remember(playlist, catalog) { playlist.coverTracks(catalog) }
                                 CollectionArtwork(tracks, Modifier.fillMaxWidth().aspectRatio(1f))
                                 Text(
                                     playlist.name, Modifier.padding(top = 5.dp), style = MaterialTheme.typography.labelLarge,
@@ -221,7 +249,7 @@ internal fun HomeScreen(
 }
 
 @Composable
-private fun QuickLink(kind: CollectionKind, glyph: MusicGlyph, modifier: Modifier, onClick: () -> Unit) {
+private fun QuickLink(@androidx.annotation.StringRes label: Int, glyph: MusicGlyph, modifier: Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(
         modifier.clip(RoundedCornerShape(14.dp)).background(
@@ -233,6 +261,6 @@ private fun QuickLink(kind: CollectionKind, glyph: MusicGlyph, modifier: Modifie
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         MusicIcon(glyph, Modifier.size(26.dp), colors.primary)
-        Text(stringResource(kind.label), style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
     }
 }

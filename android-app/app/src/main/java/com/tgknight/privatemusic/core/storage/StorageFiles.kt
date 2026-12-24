@@ -17,6 +17,7 @@ internal interface StorageFiles {
     fun createSynced(name: String, bytes: ByteArray)
     fun replace(stage: String, destination: String)
     fun syncDirectory()
+    fun discardSegment(name: String) = false
     fun discardOwnStage(name: String): Boolean
 }
 
@@ -24,7 +25,23 @@ internal class AndroidStorageFiles(
     private val app: Context,
     private val spec: StorageDocumentSpec = StorageDocumentSpec.PLAYLISTS
 ) : StorageFiles {
-    private val root by lazy { app.filesDir ?: throw StorageException(StorageProblem.INACCESSIBLE) }
+    private val root by lazy {
+        val base = app.filesDir ?: fail(StorageProblem.INACCESSIBLE)
+        if (spec != StorageDocumentSpec.CATALOG) base else access {
+            val dir = File(base, "catalog")
+            if (!dir.isDirectory && !dir.mkdir()) fail(StorageProblem.INACCESSIBLE)
+            if (!OsConstants.S_ISDIR(Os.lstat(dir.path).st_mode)) fail(StorageProblem.INACCESSIBLE)
+            val fd = Os.open(base.path, OsConstants.O_RDONLY, 0)
+            try { Os.fsync(fd) } finally { Os.close(fd) }
+            dir
+        }
+    }
+
+    override fun discardSegment(name: String): Boolean = access {
+        require(spec == StorageDocumentSpec.CATALOG &&
+            (StorageDocumentSpec.segmentName.matches(name) || StorageDocumentSpec.segmentStage.matches(name)))
+        file(name).delete()
+    }
 
     private fun file(name: String): File {
         require(spec.owns(name))

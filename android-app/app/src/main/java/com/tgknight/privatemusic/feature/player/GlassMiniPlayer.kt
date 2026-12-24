@@ -40,12 +40,14 @@ import com.tgknight.privatemusic.R
 import com.tgknight.privatemusic.core.designsystem.LocalMusicMotion
 import com.tgknight.privatemusic.core.designsystem.MusicMotion
 import com.tgknight.privatemusic.core.designsystem.adaptive.LocalMusicLayout
-import com.tgknight.privatemusic.core.designsystem.artwork.PreviewArtwork
+import com.tgknight.privatemusic.core.designsystem.artwork.trackPalette
 import com.tgknight.privatemusic.core.designsystem.components.CoverArtwork
 import com.tgknight.privatemusic.core.designsystem.components.MusicGlyph
 import com.tgknight.privatemusic.core.designsystem.components.MusicIcon
 import com.tgknight.privatemusic.core.designsystem.glass.LiquidGlassSurface
 import com.tgknight.privatemusic.core.model.Track
+import com.tgknight.privatemusic.core.model.TrackOrigin
+import com.tgknight.privatemusic.core.designsystem.components.availabilityLabel
 
 @Composable
 internal fun GlassMiniPlayer(
@@ -62,8 +64,11 @@ internal fun GlassMiniPlayer(
         if (pressed && motion == MusicMotion.STANDARD) 0.975f else 1f,
         motion.selection, label = "preview press"
     )
-    val description = stringResource(R.string.preview_description, track.title, track.artist)
-    val openLabel = stringResource(R.string.open_preview)
+    val local = track.origin == TrackOrigin.LOCAL
+    val description = if (local) stringResource(
+        R.string.import_track_summary, track.title, track.artist, stringResource(track.availabilityLabel())
+    ) else stringResource(R.string.preview_description, track.title, track.artist)
+    val openLabel = stringResource(if (local) R.string.import_open else R.string.open_preview)
     val expansion = LocalPlayerExpansion.current
     LiquidGlassSurface(
         modifier.graphicsLayer {
@@ -76,7 +81,7 @@ internal fun GlassMiniPlayer(
                 0.26f + (1f - scale.value) * 8f + (expansion?.progress ?: 0f) * 0.48f
             } else 0.26f
         },
-        artworkTint = PreviewArtwork.forTrack(track.id)?.palette?.dominant
+        artworkTint = trackPalette(track).dominant
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val showTransport = !artworkOnly && maxWidth >= 232.dp && LocalDensity.current.fontScale <= 1.5f
@@ -113,7 +118,7 @@ internal fun GlassMiniPlayer(
                                     maxLines = 1, overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    stringResource(R.string.preview_artist, current.artist),
+                                    com.tgknight.privatemusic.core.designsystem.components.sourceCaption(current, current.artist),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontSize = 12.sp, lineHeight = 16.sp,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.94f),
@@ -124,8 +129,8 @@ internal fun GlassMiniPlayer(
                     }
                 }
                 if (showTransport) {
-                    PreviewControl(MusicGlyph.Play, R.string.preview_play_unavailable)
-                    if (showNext) PreviewControl(MusicGlyph.Next, R.string.preview_next_unavailable)
+                    PreviewControl(MusicGlyph.Play, if (local) R.string.import_play_disabled else R.string.preview_play_unavailable)
+                    if (showNext) PreviewControl(MusicGlyph.Next, if (local) R.string.import_next_disabled else R.string.preview_next_unavailable)
                 }
             }
         }

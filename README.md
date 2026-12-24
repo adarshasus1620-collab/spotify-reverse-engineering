@@ -2,15 +2,25 @@
 
 # PrivateMusic
 
-PrivateMusic is a local-first Android music app in development. The current build lets you explore five bundled preview tracks, search their metadata, manage playlists and try the adaptive player interface. **This build has no audio playback.** It does not connect to Spotify or any other music service.
+PrivateMusic is a local-first Android music app in development. Import local music by reference, explore five bundled previews, and organize both in playlists and favorites. **Audio playback is unavailable in this build.** PrivateMusic does not connect to Spotify or any other music service.
 
 ## What works today
 
-- Home organizes the preview catalog by artist and album. Search filters songs, albums, artists and local playlists.
+- Home shows recently imported music, albums, artists and bundled previews. Search filters songs, albums, artists and playlists.
 - Your Library supports sorting, lists and grids. Create opens a validated playlist dialog. You can edit names and descriptions, add or remove individual tracks, reorder them by dragging or using arrows, and confirm playlist deletion. Favorites persist independently.
-- The floating mini-player, Now Playing and Queue share the selected preview. Tap or drag to expand, swipe down to dismiss, or use the buttons. Transport, seeking and volume are unavailable. Queue selection changes the displayed track.
+- The floating mini-player, Now Playing and Queue share the selected track. Tap or drag to expand and swipe down to dismiss. Transport, seeking and volume are disabled. Only bundled previews offer upcoming sample selections.
 - Settings supports Light, Dark and System appearance with five accent choices. The Privacy dashboard explains local storage and current limitations.
 - Compact windows use a five-item floating dock. Wider layouts can show a sidebar, playlist details, Privacy or Queue alongside the main pane. Layout decisions use the current window, insets and text scale. Glass rendering has a lighter path for constrained hardware.
+
+## Import local music
+
+Open **Import music** from Home, Your Library or Settings.
+
+- **Scan device** reads indexed music through Android MediaStore. It requests `READ_EXTERNAL_STORAGE` on API 24–32 or `READ_MEDIA_AUDIO` on API 33 and newer when you choose to scan.
+- **Choose files** and **Choose folder** use the Android system picker. PrivateMusic requests persistent read access to the selected documents or folder tree. These options work without broad media permission.
+- **Rescan** checks a source for changes. If a file moves or access expires, reconnect the source or use **Relink** on the unavailable entry to select the same recording and preserve its saved ID.
+
+PrivateMusic stores references and metadata without copying or modifying the original audio. Choose locally available files. Third-party document providers may use their own network connections. Metadata and embedded cover support depend on Android and the provider. See [discovery and device checks](android-app/DISCOVERY.md).
 
 ## Implementation and privacy
 
@@ -21,7 +31,9 @@ The app uses Kotlin, Jetpack Compose and Material 3 in a single Android activity
 | Playlists and track IDs | Versioned app-private `playlists.json` with a previous snapshot |
 | Theme and accent | Preferences DataStore |
 | Favorites | Versioned app-private `favorites.json` with track IDs and dates added |
-| Current preview | Session memory |
+| Local music catalog | Private, versioned JSON manifest and verified segments under `filesDir/catalog/` |
+| Imported covers | Bounded memory cache and up to 32 MiB of private thumbnail storage |
+| Selected track | Session memory |
 | Preview artwork and metadata | Bundled with the app |
 
 No account, centralized backend or application database is required. This build has no Internet permission, analytics, telemetry or advertising SDK. Backup is disabled in the manifest and transfer exclusions are configured. Actual device transfer behavior needs device-specific verification.
@@ -58,7 +70,9 @@ The package is `com.tgknight.privatemusic`. An in-place update requires compatib
 
 Phase B.1.7 covers the adaptive interface, rendering efficiency and verification. See [verification and device coverage](android-app/UI-VERIFICATION.md), [navigation](android-app/NAVIGATION.md), [discovery](android-app/DISCOVERY.md) and [artwork](android-app/ARTWORK.md).
 
-Phase C.2 extends [atomic storage and recovery](android-app/STORAGE.md) with persistent favorites and playlist editing. Legacy arrays and version 1 playlists migrate on the first actual playlist change. Device acceptance for C.2 remains pending. Phase C.3 will cover authorized local music discovery. Media3 is planned for C.4. Listening history, offline support, recommendations, privacy filtering and optional peer synchronization remain future work.
+Phase C.2 passed physical-device acceptance for persistent favorites and playlist management. Legacy arrays and version 1 playlists migrate on the first actual playlist change. Phase C.3 adds local music import with [atomic catalog storage and recovery](android-app/STORAGE.md). Host verification passed. Physical-device acceptance for C.3 is pending.
+
+Media3 playback is planned for Phase C.4. The independent ad and tracker filtering engine is scheduled for Phase E. Listening history, recommendations and optional peer synchronization remain future work.
 
 A secure in-app updater is required before public release. It must check versions and release notes through GitHub Releases, verify signed APKs against the application identity and trusted signer, and require Android installation confirmation. This feature is planned.
 

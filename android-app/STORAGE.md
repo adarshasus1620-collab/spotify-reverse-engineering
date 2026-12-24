@@ -1,4 +1,4 @@
-# PrivateMusic storage • Phase C.2
+# PrivateMusic storage • Phase C.3
 
 ## Ownership and scope
 
@@ -6,7 +6,17 @@
 
 Preferences stay in the existing `private_music_preferences` DataStore. The string keys `theme_mode` and `accent_color` keep their original enum values. Unknown values fall back independently in memory. A read failure triggers bounded retries and a manual retry option. Loading never writes defaults into the store.
 
-`MusicCatalogRepository` retains the contract for stable IDs and source identity. `TrackResolver` resolves known IDs against the bundled catalog. References without metadata remain stored. Audio discovery, playback, history and queue persistence are deferred.
+## Local music catalog
+
+`AtomicCatalogStore` reads catalog schema 1 and 2. The next effective catalog update writes schema 2. The private `filesDir/catalog/manifest.json` contains a revision, source table and ordered list of immutable, checksum-named JSON pages. Each page contains up to 250 tracks with stable IDs, metadata, import times, artwork revisions and authorized locations. The 10,000-ID limit includes historical IDs. A schema 1 build cannot use a schema 2 catalog.
+
+Cross-source matching uses a provider identity scoped to its volume or a whole regular file descriptor's device, inode, size and modification time. These private fields can be unavailable or change across mounts. Conflicting sizes or prefix digests prevent consolidation. A matching prefix alone, an unqualified media row number or similar tags never prove equivalence. A restored grant is rechecked before use. Older entries with matching prefixes can be rechecked on resume when access permits. Unavailable evidence can leave separate entries pending another scan.
+
+Confirmed duplicates keep the first catalog ID. The same atomic publication saves all source grants as references and retains previous IDs as aliases with their tags, timestamps and artwork cache coordinates. Existing playlists keep the exact original IDs and order. Favorites display once using the earliest saved date. Explicitly removing a favorite removes its equivalent IDs in one favorites transaction. Repair does not rewrite either collection or alter any audio file.
+
+Page names derive from their bytes. Changed pages are exclusively staged, synced, read back, renamed and directory-synced before the manifest transaction. Unchanged pages are reused. Loading and publication verify each referenced page, its checksum, schema, IDs and location references. The manifest uses the same primary, previous, stage, uncertainty and recovery safeguards described below. Retained manifests keep their pages. Before a later update the single writer collects unreachable pages and page stages, deferring cleanup when manifest reachability is uncertain. The limit is 10,000 entries, 512 sources, 32 links per track and 12 MiB of encoded pages per snapshot, with the existing 4 MiB per-document limit. A limit failure preserves the committed catalog. Multiple revisions, scratch buffers and recovery copies require additional space.
+
+OS URI grants and catalog transactions are separate operations. Access is checked on resume and scan. Android can revoke or evict a grant independently, and a process exit between acquiring and committing access can leave a grant without a catalog entry. Never infer authorization from a JSON record. These files fall within the existing file backup and transfer exclusions. No playlist, favorites or preferences migration is required. Playback, history and queue persistence are deferred.
 
 ## Favorites
 

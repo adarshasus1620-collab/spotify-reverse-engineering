@@ -11,7 +11,8 @@ import com.tgknight.privatemusic.domain.library.StorageProblem
 import java.util.UUID
 
 internal class LocalPlaylistRepository(
-    private val dataSource: JsonPlaylistDataSource
+    private val dataSource: JsonPlaylistDataSource,
+    private val aliases: () -> Map<String, String> = { emptyMap() }
 ) : PlaylistRepository {
     override val state = dataSource.state
 
@@ -32,9 +33,11 @@ internal class LocalPlaylistRepository(
     override suspend fun addTrack(playlistId: String, trackId: String) = dataSource.mutate { playlists ->
         if (trackId.isBlank()) throw StorageException(StorageProblem.INVALID)
         val target = playlists.find { it.id == playlistId } ?: throw StorageException(StorageProblem.MISSING_PLAYLIST)
-        if (trackId in target.trackIds) playlists
+        val ids = aliases()
+        val id = ids[trackId] ?: trackId
+        if (target.trackIds.any { (ids[it] ?: it) == id }) playlists
         else playlists.map {
-            if (it == target) target.copy(trackIds = target.trackIds + trackId) else it
+            if (it == target) target.copy(trackIds = target.trackIds + id) else it
         }
     }
 

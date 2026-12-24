@@ -44,7 +44,7 @@ import androidx.compose.ui.window.Dialog
 import com.tgknight.privatemusic.R
 import com.tgknight.privatemusic.core.designsystem.components.MusicGlyph
 import com.tgknight.privatemusic.core.designsystem.components.MusicIcon
-import com.tgknight.privatemusic.feature.discovery.PreviewCatalog
+import com.tgknight.privatemusic.feature.discovery.LocalCatalog
 
 // Original offsets are stable occurrence keys, even for repeated unresolved IDs.
 internal fun List<Int>.moveOccurrence(from: Int, to: Int): List<Int> {
@@ -146,7 +146,7 @@ internal fun PlaylistReorder(
                         }
                     ) {
                         itemsIndexed(positions, key = { _, occurrence -> occurrence }) { index, original ->
-                            val title = PreviewCatalog.resolve(playlist.trackIds[original])?.title
+                            val title = LocalCatalog.current.resolve(playlist.trackIds[original])?.title
                                 ?: stringResource(R.string.track_unavailable)
                             Row(
                                 Modifier.fillMaxWidth().heightIn(min = 56.dp)

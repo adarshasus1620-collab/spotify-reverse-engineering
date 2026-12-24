@@ -47,6 +47,7 @@ data class AppUiState(
     val searchQuery: String = "",
     val favoriteDates: Map<String, Long> = emptyMap(),
     val pendingFavorites: Set<String> = emptySet(),
+    val selectedLocalTrack: Track? = null,
     val selectedPreviewTrackId: String = "preview-1",
     val playlistDialog: PlaylistDialogState? = null,
     @param:StringRes val message: Int? = null
@@ -56,7 +57,7 @@ data class AppUiState(
         get() = backStack.last()
 
     val selectedPreviewTrack: Track
-        get() = previewTracks.firstOrNull { it.id == selectedPreviewTrackId } ?: previewTracks.first()
+        get() = selectedLocalTrack ?: previewTracks.firstOrNull { it.id == selectedPreviewTrackId } ?: previewTracks.first()
 
     fun selectTab(destination: AppDestination): AppUiState =
         copy(backStack = listOf(destination), message = null)
@@ -83,11 +84,11 @@ data class AppUiState(
     fun goBack(): AppUiState =
         if (backStack.size > 1) copy(backStack = backStack.dropLast(1)) else this
 
-    fun selectPreviewTrack(trackId: String): AppUiState = copy(selectedPreviewTrackId = trackId)
+    fun selectPreviewTrack(trackId: String): AppUiState = copy(selectedPreviewTrackId = trackId, selectedLocalTrack = null)
 }
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
-    private val owner = application as PrivateMusicApplication
+    internal val owner = application as PrivateMusicApplication
     private val playlistRepository = owner.playlists
     private val preferencesRepository = owner.preferences
     private val storage = playlistRepository.state
@@ -202,8 +203,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun openPreviewTrack(track: Track) {
-        mutableState.update { it.selectPreviewTrack(track.id).navigate(AppDestination.Player) }
+    fun openTrack(track: Track) {
+        mutableState.update {
+            val next = if (track.origin == com.tgknight.privatemusic.core.model.TrackOrigin.LOCAL)
+                it.copy(selectedLocalTrack = track) else it.selectPreviewTrack(track.id)
+            next.navigate(AppDestination.Player)
+        }
     }
 
     fun changePlaylistDialog(dialog: PlaylistDialogState?) {

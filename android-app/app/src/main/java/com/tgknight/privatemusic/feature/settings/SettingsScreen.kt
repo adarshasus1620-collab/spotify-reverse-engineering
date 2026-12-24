@@ -69,6 +69,7 @@ fun SettingsScreen(
                                 )
                             }
                         }
+                        com.tgknight.privatemusic.feature.importmusic.ImportLink()
                         PlaybackAndAbout()
                     }
                 }

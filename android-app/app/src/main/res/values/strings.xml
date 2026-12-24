@@ -24,7 +24,7 @@
     <string name="close_queue">Close queue</string>
     <string name="track_options">Options for %1$s</string>
     <string name="unfavorite_track">Remove %1$s from favorites</string>
-    <string name="volume_unavailable">Volume unavailable in preview</string>
+    <string name="volume_unavailable">Volume unavailable</string>
     <string name="preview_start">0:00</string>
     <string name="shuffle">Shuffle</string>
     <string name="previous_track">Previous track</string>
@@ -69,12 +69,12 @@
     <string name="view_grid">Show grid</string>
     <string name="view_list">Show list</string>
     <string name="empty_playlists">No playlists yet</string>
-    <string name="empty_favorites">Tap the heart on a preview to see it here.</string>
+    <string name="empty_favorites">Tap the heart on a track to see it here.</string>
     <string name="playlist_options">Options for %1$s</string>
     <string name="open_playlist">Open playlist</string>
     <string name="playlist_missing">Playlist unavailable</string>
-    <string name="playlist_empty">Add a preview track to start this playlist.</string>
-    <string name="playlist_preview">Local playlist · Preview only</string>
+    <string name="playlist_empty">Add a track to start this playlist.</string>
+    <string name="playlist_preview">Local playlist</string>
     <string name="add_songs">Add songs</string>
     <string name="add_song">Add %1$s to playlist</string>
     <string name="close">Close</string>

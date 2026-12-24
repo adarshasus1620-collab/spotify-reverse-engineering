@@ -49,7 +49,7 @@ fun MusicTrackRow(
                 maxLines = lines, overflow = TextOverflow.Ellipsis
             )
             Text(
-                subtitle, style = MaterialTheme.typography.bodyMedium, color = secondary,
+                sourceCaption(track, subtitle), style = MaterialTheme.typography.bodyMedium, color = secondary,
                 maxLines = lines, overflow = TextOverflow.Ellipsis
             )
         }

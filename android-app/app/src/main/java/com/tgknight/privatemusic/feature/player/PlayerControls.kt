@@ -29,6 +29,8 @@ import com.tgknight.privatemusic.core.designsystem.components.MusicGlyph
 import com.tgknight.privatemusic.core.designsystem.components.MusicIcon
 import com.tgknight.privatemusic.core.designsystem.components.PlaybackSlider
 import com.tgknight.privatemusic.core.model.Track
+import com.tgknight.privatemusic.core.model.TrackOrigin
+import com.tgknight.privatemusic.core.designsystem.components.availabilityLabel
 import com.tgknight.privatemusic.feature.discovery.durationLabel
 import com.tgknight.privatemusic.feature.library.LocalLibrary
 
@@ -48,6 +50,7 @@ internal fun PlayerControls(
     onQueue: () -> Unit,
     queueVisible: Boolean
 ) {
+    val local = track.origin == TrackOrigin.LOCAL
     val ink = LocalContentColor.current
     val secondary = ink.copy(alpha = 0.78f)
     val type = MaterialTheme.typography
@@ -72,7 +75,7 @@ internal fun PlayerControls(
 
         // Only the rail is visible at zero. There is no clock, position stub or seek action.
         PlaybackSlider(
-            fraction = 0f, description = stringResource(R.string.preview_progress),
+            fraction = 0f, description = stringResource(if (local) R.string.import_play_disabled else R.string.preview_progress),
             modifier = Modifier.padding(top = 6.dp).height(26.dp),
             color = MaterialTheme.colorScheme.primary, railColor = ink.copy(alpha = 0.26f)
         )
@@ -81,11 +84,11 @@ internal fun PlayerControls(
             Text(track.durationLabel(), style = type.labelMedium, color = secondary)
         }
 
-        TransportRow()
+        TransportRow(local)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             PlayerGlassButton(MusicGlyph.Volume, stringResource(R.string.volume_unavailable), diameter = 38.dp, iconSize = 19.dp)
             Text(
-                stringResource(R.string.preview_unavailable), Modifier.weight(1f).padding(horizontal = 8.dp),
+                stringResource(track.availabilityLabel()), Modifier.weight(1f).padding(horizontal = 8.dp),
                 color = secondary, style = type.bodySmall, textAlign = TextAlign.Center
             )
             PlayerGlassButton(
@@ -105,7 +108,7 @@ internal fun transportSizes(width: Dp): TransportSizes {
 }
 
 @Composable
-private fun TransportRow() {
+private fun TransportRow(local: Boolean) {
     BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
         val sizes = transportSizes(maxWidth)
         Row(
@@ -121,7 +124,7 @@ private fun TransportRow() {
                 diameter = sizes.skip, iconSize = sizes.skip * 0.49f
             )
             PlayerGlassButton(
-                MusicGlyph.Play, stringResource(R.string.preview_play_unavailable),
+                MusicGlyph.Play, stringResource(if (local) R.string.import_play_disabled else R.string.preview_play_unavailable),
                 diameter = sizes.play, iconSize = sizes.play * 0.46f
             )
             PlayerGlassButton(

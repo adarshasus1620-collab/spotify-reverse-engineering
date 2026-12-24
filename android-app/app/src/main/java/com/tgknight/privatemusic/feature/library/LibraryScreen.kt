@@ -57,7 +57,7 @@ import com.tgknight.privatemusic.feature.discovery.CollectionOrder
 import com.tgknight.privatemusic.feature.discovery.FilterStrip
 import com.tgknight.privatemusic.feature.discovery.GroupTracks
 import com.tgknight.privatemusic.feature.discovery.MenuAction
-import com.tgknight.privatemusic.feature.discovery.PreviewCatalog
+import com.tgknight.privatemusic.feature.discovery.LocalCatalog
 import com.tgknight.privatemusic.feature.discovery.ScreenTitle
 import com.tgknight.privatemusic.feature.discovery.collectionEntries
 import com.tgknight.privatemusic.feature.discovery.ordered
@@ -119,13 +119,18 @@ internal fun LibraryScreen(
     val library = LocalLibrary.current
     val favoriteMode = kind == CollectionKind.FAVORITES
     val status = if (favoriteMode) library.favorites else library.playlists
-    val missing = remember(favorites, favoriteMode) {
-        if (favoriteMode) favorites.filter { PreviewCatalog.resolve(it) == null }.toSet() else emptySet()
+    val catalog = LocalCatalog.current
+    val missing = remember(favorites, favoriteMode, catalog) {
+        if (favoriteMode) favorites.filter { catalog.resolve(it) == null }.toSet() else emptySet()
     }
-    val collection = remember(kind, playlists, favorites, library.dates) {
-        collectionEntries(kind, playlists, favorites, favoriteDates = library.dates)
+    val entries by androidx.compose.runtime.produceState(
+        emptyList<com.tgknight.privatemusic.feature.discovery.CollectionEntry>(),
+        kind, playlists, favorites, library.dates, catalog, view.order
+    ) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            collectionEntries(kind, playlists, favorites, favoriteDates = library.dates, catalog = catalog).ordered(view.order)
+        }
     }
-    val entries = remember(collection, view.order) { collection.ordered(view.order) }
     var sorting by rememberSaveable { mutableStateOf(false) }
     var menuKey by rememberSaveable { mutableStateOf<String?>(null) }
     val scroll = rememberLazyGridState()
@@ -186,6 +191,9 @@ internal fun LibraryScreen(
                 }
             }
         }
+        item("import", span = { GridItemSpan(maxLineSpan) }) {
+            com.tgknight.privatemusic.feature.importmusic.ImportLink()
+        }
         item("categories", span = { GridItemSpan(maxLineSpan) }) {
             FilterStrip(filters, kind) { change(view.copy(kind = it)) }
         }
@@ -214,7 +222,7 @@ internal fun LibraryScreen(
         } else {
             item("scope", span = { GridItemSpan(maxLineSpan) }) {
                 Text(
-                    stringResource(if (kind == CollectionKind.FAVORITES) R.string.sidebar_favorites else R.string.preview_catalog),
+                    stringResource(if (kind == CollectionKind.FAVORITES) R.string.sidebar_favorites else if (catalog.imported.isEmpty()) R.string.preview_catalog else R.string.songs),
                     Modifier.padding(bottom = 10.dp), style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

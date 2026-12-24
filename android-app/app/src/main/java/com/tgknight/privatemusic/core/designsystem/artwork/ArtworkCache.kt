@@ -1,5 +1,7 @@
 package com.tgknight.privatemusic.core.designsystem.artwork
 
+import com.tgknight.privatemusic.data.local.LocalArtworkLoader
+import com.tgknight.privatemusic.domain.library.CatalogEntry
 import android.content.ComponentCallbacks2
 import android.content.res.Configuration
 import android.content.res.Resources
@@ -16,6 +18,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+internal val LocalSongs = staticCompositionLocalOf<com.tgknight.privatemusic.domain.library.CatalogSnapshot?> { null }
 
 internal val LocalArtworkCache = staticCompositionLocalOf<ArtworkCache?> { null }
 
@@ -34,12 +38,25 @@ internal fun cacheBytes(heapBytes: Long): Int =
     (heapBytes / 16).coerceIn(1L, 12L * 1024 * 1024).toInt()
 
 internal class ArtworkCache(private val resources: Resources, budget: Int) : ComponentCallbacks2 {
-    private data class Key(val resource: Int, val sample: Int)
+    private data class Key(val resource: Int, val sample: Int, val localId: String? = null, val version: Long = 0)
 
     private val bitmaps = object : LruCache<Key, Bitmap>(budget) {
         override fun sizeOf(key: Key, value: Bitmap) = value.allocationByteCount
     }
     private val decodeLock = Mutex()
+
+    suspend fun local(loader: LocalArtworkLoader, entry: CatalogEntry, edge: Int): Bitmap? =
+        withContext(Dispatchers.IO) {
+            if (entry.accessible.isEmpty()) return@withContext null
+            val key = Key(0, edge, entry.track.id, entry.track.artworkRevision)
+            decodeLock.withLock {
+                bitmaps.get(key)?.let { return@withLock it }
+                val image = loader.load(entry, edge)
+                ensureActive()
+                if (image != null) bitmaps.put(key, image)
+                image
+            }
+        }
 
     fun cached(art: PreviewArtwork, sample: Int): Bitmap? = bitmaps.get(Key(art.resource, sample))
 

@@ -65,7 +65,7 @@ import com.tgknight.privatemusic.core.designsystem.MusicMotion
 import com.tgknight.privatemusic.core.designsystem.adaptive.LocalMusicLayout
 import com.tgknight.privatemusic.core.designsystem.adaptive.PlayerLayout
 import com.tgknight.privatemusic.core.designsystem.artwork.ArtworkPalette
-import com.tgknight.privatemusic.core.designsystem.artwork.PreviewArtwork
+import com.tgknight.privatemusic.core.designsystem.artwork.trackPalette
 import com.tgknight.privatemusic.core.designsystem.components.ArtworkGradientBackground
 import com.tgknight.privatemusic.core.designsystem.components.CoverArtwork
 import com.tgknight.privatemusic.core.designsystem.components.MusicGlyph
@@ -149,7 +149,7 @@ internal fun PlayerScreen(
 @Composable
 private fun PlayerBackdrop(track: Track, light: Boolean, queueOpen: Boolean) {
     val expansion = LocalPlayerExpansion.current
-    val palette = (PreviewArtwork.forTrack(track.id) ?: PreviewArtwork.CURRENT).palette
+    val palette = trackPalette(track)
     val motion = LocalMusicMotion.current
     val quality = LocalGlassQuality.current
     val haze by animateColorAsState(
@@ -233,7 +233,7 @@ private fun PlayerBody(
     val motion = LocalMusicMotion.current
     val density = LocalDensity.current
     val lightweight = LocalGlassQuality.current == GlassQuality.LIGHTWEIGHT
-    val palette = (PreviewArtwork.forTrack(track.id) ?: PreviewArtwork.CURRENT).palette
+    val palette = trackPalette(track)
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         val wide = layout.player == PlayerLayout.SIDE_BY_SIDE && maxWidth >= 540.dp
         val width = maxWidth

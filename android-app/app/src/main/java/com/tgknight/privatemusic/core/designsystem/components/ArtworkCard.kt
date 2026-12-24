@@ -74,6 +74,9 @@ fun CoverArtwork(
     description: String? = null
 ) {
     val art = PreviewArtwork.forTrack(track.id)
+    val local = com.tgknight.privatemusic.core.designsystem.artwork.LocalSongs.current?.byId?.get(track.id)
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as?
+        com.tgknight.privatemusic.PrivateMusicApplication
     val cache = LocalArtworkCache.current ?: rememberArtworkCache()
     val lightweight = LocalGlassQuality.current == GlassQuality.LIGHTWEIGHT
     var edge by remember { mutableIntStateOf(0) }
@@ -81,12 +84,17 @@ fun CoverArtwork(
         derivedStateOf { if (edge > 0) sampleFor(edge, lightweight) else 0 }
     }
     // Retain the existing pixels during a resize, but never across track changes.
-    var image by remember(cache, art) { mutableStateOf<ImageBitmap?>(null) }
+    var image by remember(cache, art, local) { mutableStateOf<ImageBitmap?>(null) }
     // Paint cache hits in this frame without a coroutine or a placeholder flash.
     val exact = remember(cache, art, sample) {
         if (art != null && sample > 0) cache.cached(art, sample)?.asImageBitmap() else null
     }
-    if (exact != null) {
+    if (local != null && edge > 0 && app != null) {
+        val bucket = com.tgknight.privatemusic.data.local.artworkBucket(edge, lightweight)
+        LaunchedEffect(cache, local, bucket) {
+            image = cache.local(app.covers, local, bucket)?.asImageBitmap()
+        }
+    } else if (exact != null) {
         SideEffect { image = exact }
     } else if (art != null && sample > 0) {
         LaunchedEffect(cache, art, sample) {

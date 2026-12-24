@@ -84,7 +84,7 @@ internal open class AtomicJsonDocumentStore<T>(
         val previous = files.read(spec.previous)
         val backup = decode(previous)
         if (backup != null && previous != null) {
-            if (backup.entries.isEmpty() && (!confirmCandidate || !previous.contentEquals(candidate))) {
+            if (codec.isEmpty(backup) && (!confirmCandidate || !previous.contentEquals(candidate))) {
                 candidate = previous
                 fail(StorageProblem.EMPTY_RECOVERY)
             }
@@ -112,7 +112,7 @@ internal open class AtomicJsonDocumentStore<T>(
         if (found == null || decoded == null) fail(StorageProblem.CORRUPT)
         if (!confirmCandidate || !found.contentEquals(candidate)) {
             candidate = found
-            fail(if (decoded.entries.isEmpty()) StorageProblem.EMPTY_RECOVERY else StorageProblem.RECOVERY_REQUIRED)
+            fail(if (codec.isEmpty(decoded)) StorageProblem.EMPTY_RECOVERY else StorageProblem.RECOVERY_REQUIRED)
         }
         restore(original, found, decoded)
     }
