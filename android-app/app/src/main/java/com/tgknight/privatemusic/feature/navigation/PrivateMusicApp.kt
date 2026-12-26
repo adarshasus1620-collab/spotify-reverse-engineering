@@ -16,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import com.tgknight.privatemusic.feature.player.LocalPlayback
+import com.tgknight.privatemusic.feature.player.LocalCollectionAction
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +52,7 @@ import com.tgknight.privatemusic.feature.settings.SettingsScreen
 @Composable
 fun PrivateMusicApp(appViewModel: AppViewModel, onDarkThemeChanged: (Boolean) -> Unit) {
     val base by appViewModel.state.collectAsState()
+    val activeId by appViewModel.activeTrackId.collectAsState()
     val storageState by appViewModel.owner.catalog.state.collectAsState()
     val snapshot = storageState.visible?.entries?.singleOrNull()
     val catalog by androidx.compose.runtime.produceState(
@@ -63,7 +66,7 @@ fun PrivateMusicApp(appViewModel: AppViewModel, onDarkThemeChanged: (Boolean) ->
         }
     }
     val dates = remember(catalog, base.favoriteDates) { catalog.favoriteDates(base.favoriteDates) }
-    val state = base.copy(favoriteDates = dates, selectedLocalTrack = base.selectedLocalTrack?.let { song ->
+    val state = base.copy(favoriteDates = dates, selectedLocalTrack = activeId?.let(catalog::resolve) ?: base.selectedLocalTrack?.let { song ->
         catalog.resolve(song.id) ?: song.copy(
             availability = com.tgknight.privatemusic.core.model.TrackAvailability.UNVERIFIED)
     })
@@ -124,6 +127,8 @@ fun PrivateMusicApp(appViewModel: AppViewModel, onDarkThemeChanged: (Boolean) ->
         }
         val openImport = com.tgknight.privatemusic.feature.importmusic.importMenu(appViewModel.owner, storageState)
         CompositionLocalProvider(
+            LocalPlayback provides appViewModel.playback,
+            LocalCollectionAction provides appViewModel::openCollection,
             LocalLibrary provides actions,
             com.tgknight.privatemusic.feature.discovery.LocalCatalog provides catalog,
             com.tgknight.privatemusic.feature.importmusic.LocalImport provides openImport,

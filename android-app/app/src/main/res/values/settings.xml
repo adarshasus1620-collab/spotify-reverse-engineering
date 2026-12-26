@@ -17,7 +17,7 @@
     <string name="privacy_summary">Storage, accounts and network access</string>
     <string name="settings_playback">Playback</string>
     <string name="audio_title">Audio playback</string>
-    <string name="audio_detail">Browse imported tracks and previews. Audio playback is unavailable.</string>
+    <string name="audio_detail">Play imported music offline while PrivateMusic is open. Previews have no audio.</string>
     <string name="providers_title">Music services</string>
     <string name="providers_detail">No external providers are connected.</string>
     <string name="settings_about">About</string>

@@ -53,6 +53,7 @@ internal fun MusicSidebar(
     modifier: Modifier = Modifier
 ) {
     val catalog = LocalCatalog.current
+    val playCollection = com.tgknight.privatemusic.feature.player.collectionAction(onTrack)
     val favoriteTracks = androidx.compose.runtime.remember(state.favoriteDates, catalog) {
         state.favoriteTrackIds.mapNotNull(catalog::resolve).sortedByDescending { state.favoriteDates[it.id] }
     }
@@ -87,7 +88,7 @@ internal fun MusicSidebar(
                     ) { track ->
                         Row(
                             Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                .clickable(role = Role.Button) { onTrack(track) }.padding(8.dp),
+                                .clickable(role = Role.Button) { playCollection(track, favoriteTracks) }.padding(8.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {

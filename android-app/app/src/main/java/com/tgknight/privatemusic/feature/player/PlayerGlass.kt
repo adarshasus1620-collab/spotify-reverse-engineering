@@ -37,7 +37,7 @@ internal fun PlayerGlassButton(
     iconSize: Dp = 22.dp,
     onClick: (() -> Unit)? = null
 ) {
-    val play = glyph == MusicGlyph.Play
+    val play = glyph == MusicGlyph.Play || glyph == MusicGlyph.Pause
     val ink = LocalContentColor.current
     val dark = ink == Color.White
     val accent = MaterialTheme.colorScheme.primary
@@ -64,7 +64,9 @@ internal fun PlayerGlassButton(
 
     CompositionLocalProvider(LocalGlassTokens provides tokens) {
         if (onClick != null) {
-            GlassIconButton(glyph, description, onClick, isSelected = selected, tint = tint)
+            GlassIconButton(glyph, description, onClick, isSelected = selected, tint = tint,
+                controlDiameter = if (play || glyph == MusicGlyph.Next || glyph == MusicGlyph.Previous) diameter else null,
+                controlIconSize = if (play || glyph == MusicGlyph.Next || glyph == MusicGlyph.Previous) iconSize else null)
         } else {
             // The same optical finish as the active buttons, without a clickable action.
             LiquidGlassSurface(

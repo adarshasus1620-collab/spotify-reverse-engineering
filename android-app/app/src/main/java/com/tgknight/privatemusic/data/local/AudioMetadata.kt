@@ -76,27 +76,28 @@ internal data class FileEvidence(val sample: String, val key: String) {
 }
 
 internal fun Context.evidence(uri: Uri): FileEvidence {
-    val bytes = ByteArray(8192)
     val descriptor = contentResolver.openAssetFileDescriptor(uri, "r") ?: throw IOException()
-    return descriptor.use { asset ->
-        // Compare only whole regular files. Pipe IDs and slices of shared files are unsafe.
-        val stat = try { Os.fstat(asset.fileDescriptor) } catch (_: android.system.ErrnoException) { null }
-        val key = if (stat != null && OsConstants.S_ISREG(stat.st_mode) && stat.st_ino > 0 &&
-            stat.st_dev != 0L && stat.st_size > 0 && asset.startOffset == 0L &&
-            (asset.declaredLength < 0 || asset.declaredLength == stat.st_size)
-        ) listOf(stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime).joinToString(":") else ""
-        val stream = asset.createInputStream()
-        var count = 0
-        while (count < bytes.size) {
-            val read = stream.read(bytes, count, bytes.size - count)
-            if (read <= 0) break
-            count += read
-        }
-        if (count == 0) throw IOException()
-        val digest = MessageDigest.getInstance("SHA-256")
-        digest.update(bytes, 0, count)
-        FileEvidence(android.util.Base64.encodeToString(digest.digest(), android.util.Base64.NO_WRAP), key)
+    return descriptor.use { fileEvidence(it, it.createInputStream()) }
+}
+
+internal fun fileEvidence(asset: android.content.res.AssetFileDescriptor, stream: java.io.InputStream): FileEvidence {
+    val bytes = ByteArray(8192)
+    // Compare only whole regular files. Pipe IDs and slices of shared files are unsafe.
+    val stat = try { Os.fstat(asset.fileDescriptor) } catch (_: android.system.ErrnoException) { null }
+    val key = if (stat != null && OsConstants.S_ISREG(stat.st_mode) && stat.st_ino > 0 &&
+        stat.st_dev != 0L && stat.st_size > 0 && asset.startOffset == 0L &&
+        (asset.declaredLength < 0 || asset.declaredLength == stat.st_size)
+    ) listOf(stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime).joinToString(":") else ""
+    var count = 0
+    while (count < bytes.size) {
+        val read = stream.read(bytes, count, bytes.size - count)
+        if (read <= 0) break
+        count += read
     }
+    if (count == 0) throw IOException()
+    val digest = MessageDigest.getInstance("SHA-256")
+    digest.update(bytes, 0, count)
+    return FileEvidence(android.util.Base64.encodeToString(digest.digest(), android.util.Base64.NO_WRAP), key)
 }
 
 internal fun Context.readAudio(

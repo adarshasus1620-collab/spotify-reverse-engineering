@@ -117,6 +117,7 @@ internal fun LibraryScreen(
     val kind = view.kind
     val playlistMode = kind == CollectionKind.PLAYLISTS
     val library = LocalLibrary.current
+    val playCollection = com.tgknight.privatemusic.feature.player.collectionAction(onTrackSelected)
     val favoriteMode = kind == CollectionKind.FAVORITES
     val status = if (favoriteMode) library.favorites else library.playlists
     val catalog = LocalCatalog.current
@@ -159,7 +160,7 @@ internal fun LibraryScreen(
     entries.firstOrNull { it.key == menuKey }?.let { entry ->
         val playlist = entry.playlist
         if (playlist == null) {
-            GroupTracks(entry, { menuKey = null }, onTrackSelected)
+            GroupTracks(entry, { menuKey = null }) { playCollection(it, entry.tracks) }
         } else {
             PlaylistOptions(playlist, { menuKey = null }, onDelete, onOpen = onOpenPlaylist)
         }
@@ -261,7 +262,8 @@ internal fun LibraryScreen(
                 onClick = {
                     when {
                         playlist != null -> onOpenPlaylist(playlist)
-                        entry.kind == CollectionKind.SONGS -> onTrackSelected(entry.tracks.first())
+                        entry.kind == CollectionKind.SONGS -> playCollection(entry.tracks.first(),
+                            entries.filter { it.kind == CollectionKind.SONGS }.map { it.tracks.first() })
                         else -> menuKey = entry.key
                     }
                 },

@@ -64,11 +64,11 @@ internal interface MusicCatalogRepository {
 }
 
 internal fun interface AudioSourceResolver {
-    suspend fun resolve(id: String): SourceResolution
+    suspend fun resolve(id: String, excluded: Set<Location>): SourceResolution
 }
 
 internal sealed interface SourceResolution {
-    data class Authorized(val location: Location) : SourceResolution
+    data class Authorized(val location: Location, val rejected: Set<Location> = emptySet()) : SourceResolution
     data class Unavailable(val status: TrackAvailability) : SourceResolution
     data object PreviewOnly : SourceResolution
 }

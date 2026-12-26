@@ -1,21 +1,40 @@
 package com.tgknight.privatemusic.domain.player
 
-import com.tgknight.privatemusic.core.model.Track
-import kotlinx.coroutines.flow.StateFlow
+import com.tgknight.privatemusic.domain.library.Location
 
-data class PlaybackSnapshot(
-    val currentTrack: Track? = null,
+internal enum class PlaybackStatus { IDLE, RESOLVING, PREPARING, BUFFERING, READY, ENDED, FAILED }
+
+internal enum class PlaybackFailure {
+    MISSING, PERMISSION, STORAGE, PROVIDER, UNVERIFIED, UNREADABLE, UNSUPPORTED, MALFORMED, OUTPUT, FOCUS
+}
+
+/** A single, coherent player event. Periodic position reads never invalidate the app shell. */
+internal data class Transport(
+    val status: PlaybackStatus = PlaybackStatus.IDLE,
+    val positionMs: Long = 0,
+    val durationMs: Long? = null,
+    val seekable: Boolean = false,
     val isPlaying: Boolean = false,
-    val positionMs: Long = 0L,
-    val durationMs: Long = 0L,
-    val queue: List<Track> = emptyList()
+    val playWhenReady: Boolean = false,
+    val suppressed: Boolean = false,
+    val failure: PlaybackFailure? = null
+) {
+    val canSeek get() = seekable && durationMs != null && durationMs > 0 &&
+        (status == PlaybackStatus.READY || status == PlaybackStatus.BUFFERING || status == PlaybackStatus.ENDED)
+}
+
+internal data class PlaybackSnapshot(
+    val sequence: PlaybackSequence = PlaybackSequence(),
+    val transport: Transport = Transport()
 )
 
-interface PlaybackEngine {
-    val state: StateFlow<PlaybackSnapshot>
-    suspend fun prepare(track: Track)
-    suspend fun play()
-    suspend fun pause()
-    suspend fun skipToNext()
-    suspend fun skipToPrevious()
+/** Main-thread adapter. Each preparation owns its callback until reset or release. */
+internal interface PlaybackEngine {
+    val positionMs: Long
+    fun prepare(id: String, source: Location, positionMs: Long, observe: (Transport) -> Unit)
+    fun play()
+    fun pause()
+    fun seekTo(positionMs: Long)
+    fun reset()
+    fun release()
 }

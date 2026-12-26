@@ -13,6 +13,14 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.tgknight.privatemusic.domain.player.PlaybackSnapshot
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -50,7 +58,7 @@ internal fun PlayerControls(
     onQueue: () -> Unit,
     queueVisible: Boolean
 ) {
-    val local = track.origin == TrackOrigin.LOCAL
+    val snapshot = playbackFor(track)
     val ink = LocalContentColor.current
     val secondary = ink.copy(alpha = 0.78f)
     val type = MaterialTheme.typography
@@ -73,22 +81,12 @@ internal fun PlayerControls(
             )
         }
 
-        // Only the rail is visible at zero. There is no clock, position stub or seek action.
-        PlaybackSlider(
-            fraction = 0f, description = stringResource(if (local) R.string.import_play_disabled else R.string.preview_progress),
-            modifier = Modifier.padding(top = 6.dp).height(26.dp),
-            color = MaterialTheme.colorScheme.primary, railColor = ink.copy(alpha = 0.26f)
-        )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(stringResource(R.string.preview_start), style = type.labelMedium, color = secondary)
-            Text(track.durationLabel(), style = type.labelMedium, color = secondary)
-        }
-
-        TransportRow(local)
+        Progress(track, snapshot, ink, secondary)
+        TransportRow(track, snapshot)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             PlayerGlassButton(MusicGlyph.Volume, stringResource(R.string.volume_unavailable), diameter = 38.dp, iconSize = 19.dp)
             Text(
-                stringResource(track.availabilityLabel()), Modifier.weight(1f).padding(horizontal = 8.dp),
+                stringResource(snapshot.label(track)), Modifier.weight(1f).padding(horizontal = 8.dp),
                 color = secondary, style = type.bodySmall, textAlign = TextAlign.Center
             )
             PlayerGlassButton(
@@ -108,7 +106,54 @@ internal fun transportSizes(width: Dp): TransportSizes {
 }
 
 @Composable
-private fun TransportRow(local: Boolean) {
+private fun Progress(track: Track, snapshot: PlaybackSnapshot?, ink: Color, secondary: Color) {
+    val playback = LocalPlayback.current
+    val transport = snapshot?.transport
+    val duration = transport?.durationMs
+    val local = track.origin == TrackOrigin.LOCAL
+    var drag by remember(track.id, duration, transport?.canSeek) { mutableStateOf<Float?>(null) }
+    var position by remember(track.id, transport) { mutableLongStateOf(transport?.positionMs ?: 0L) }
+    // Only the expanded controls subscribe to the playback clock. No extrapolation or paused timer.
+    LaunchedEffect(track.id, transport, drag != null) {
+        if (playback != null && transport?.isPlaying == true && drag == null) {
+            while (playback.state.value.sequence.current == track.id) {
+                position = playback.position()
+                delay(250)
+            }
+        }
+    }
+    val seek = duration != null && duration > 0 && transport.canSeek
+    val fraction = drag ?: if (duration != null && duration > 0) position.toFloat() / duration else 0f
+    PlaybackSlider(
+        fraction = fraction,
+        description = stringResource(if (local) R.string.playback_position else R.string.preview_progress),
+        modifier = if (seek) Modifier else Modifier.padding(top = 6.dp).height(26.dp),
+        color = MaterialTheme.colorScheme.primary, railColor = ink.copy(alpha = 0.26f),
+        onChange = if (seek) ({ drag = it }) else null,
+        onFinished = {
+            val target = drag
+            if (target != null && duration != null && playback?.state?.value?.sequence?.current == track.id) {
+                playback.seek((target.toDouble() * duration).toLong())
+                position = playback.position()
+            }
+            drag = null
+        }
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        val shown = drag?.let { (it * (duration ?: 0)).toLong() } ?: position
+        Text(if (local) playbackClock(shown) else stringResource(R.string.preview_start),
+            style = MaterialTheme.typography.labelMedium, color = secondary)
+        Text(if (local && transport != null) playbackClock(duration) else track.durationLabel(),
+            style = MaterialTheme.typography.labelMedium, color = secondary)
+    }
+}
+
+@Composable
+private fun TransportRow(track: Track, snapshot: PlaybackSnapshot?) {
+    val local = track.origin == TrackOrigin.LOCAL
+    val playback = LocalPlayback.current
+    val pause = snapshot?.transport?.playWhenReady == true
+    val canPrevious = snapshot != null && (snapshot.sequence.hasPrevious || snapshot.transport.canSeek)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
         val sizes = transportSizes(maxWidth)
         Row(
@@ -121,15 +166,24 @@ private fun TransportRow(local: Boolean) {
             )
             PlayerGlassButton(
                 MusicGlyph.Previous, stringResource(R.string.previous_track),
-                diameter = sizes.skip, iconSize = sizes.skip * 0.49f
+                diameter = sizes.skip, iconSize = sizes.skip * 0.49f,
+                onClick = if (canPrevious) ({ playback?.previous() }) else null
             )
             PlayerGlassButton(
-                MusicGlyph.Play, stringResource(if (local) R.string.import_play_disabled else R.string.preview_play_unavailable),
-                diameter = sizes.play, iconSize = sizes.play * 0.46f
+                if (pause) MusicGlyph.Pause else MusicGlyph.Play,
+                stringResource(when {
+                    !local -> R.string.preview_play_unavailable
+                    !snapshot.canToggle(track) -> R.string.import_play_disabled
+                    pause -> R.string.playback_pause
+                    else -> R.string.playback_play
+                }),
+                diameter = sizes.play, iconSize = sizes.play * 0.46f,
+                onClick = if (snapshot.canToggle(track)) ({ playback?.toggle() }) else null
             )
             PlayerGlassButton(
                 MusicGlyph.Next, stringResource(R.string.next_track),
-                diameter = sizes.skip, iconSize = sizes.skip * 0.49f
+                diameter = sizes.skip, iconSize = sizes.skip * 0.49f,
+                onClick = if (snapshot?.sequence?.hasNext == true) ({ playback?.next() }) else null
             )
             PlayerGlassButton(
                 MusicGlyph.Repeat, stringResource(R.string.repeat),

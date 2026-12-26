@@ -1,6 +1,12 @@
 package com.tgknight.privatemusic.feature.navigation
 
 import android.app.Application
+import android.app.KeyguardManager
+import android.os.PowerManager
+import com.tgknight.privatemusic.playback.CatalogOpener
+import com.tgknight.privatemusic.playback.Media3PlaybackEngine
+import com.tgknight.privatemusic.playback.PlaybackCoordinator
+import com.tgknight.privatemusic.domain.library.CatalogSnapshot
 import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -28,6 +34,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.retry
@@ -89,6 +98,16 @@ data class AppUiState(
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     internal val owner = application as PrivateMusicApplication
+    private val power = application.getSystemService(PowerManager::class.java)
+    private val keyguard = application.getSystemService(KeyguardManager::class.java)
+    internal val playback = PlaybackCoordinator(
+        viewModelScope, Media3PlaybackEngine(owner, CatalogOpener(owner, owner.catalog)), owner.audioSources,
+        { (owner.catalog.state.value as? DocumentState.Ready<CatalogSnapshot>)?.entries?.singleOrNull() },
+        { power?.isInteractive == true && keyguard?.isKeyguardLocked == false },
+        save = owner.playbackCheckpoints::save
+    )
+    internal val activeTrackId = playback.state.map { it.sequence.current }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val playlistRepository = owner.playlists
     private val preferencesRepository = owner.preferences
     private val storage = playlistRepository.state
@@ -98,6 +117,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val state = mutableState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            owner.catalog.state.collect { playback.reconcile((it as? DocumentState.Ready)?.entries?.singleOrNull()) }
+        }
+        viewModelScope.launch { restoreSelection() }
+        viewModelScope.launch {
+            owner.playbackCheckpoints.writeFailed.collect { failed ->
+                if (failed) mutableState.update { it.copy(message = R.string.playback_save_error) }
+            }
+        }
         observePreferences()
         viewModelScope.launch {
             favoriteStorage.collect { snapshot ->
@@ -203,7 +231,36 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun openTrack(track: Track) {
+    private suspend fun restoreSelection() {
+        val point = try {
+            owner.playbackCheckpoints.read()
+        } catch (_: IOException) {
+            if (playback.canRestore) mutableState.update { it.copy(message = R.string.playback_restore_error) }
+            return
+        } ?: return
+        if (!playback.canRestore) return
+        if (point.trackId.startsWith("preview-")) {
+            if (previewTracks.any { it.id == point.trackId }) {
+                mutableState.update { it.selectPreviewTrack(point.trackId) }
+            }
+            return
+        }
+        // onResume loads/reconciles the catalog independently. Never restore from a blocked snapshot.
+        owner.catalog.state.first { it is DocumentState.Ready }
+        if (playback.canRestore && !playback.restore(point)) {
+            mutableState.update { it.copy(message = R.string.playback_restore_missing) }
+        }
+    }
+
+    override fun onCleared() {
+        playback.background()
+        super.onCleared()
+    }
+
+    fun openTrack(track: Track) = openCollection(track, listOf(track))
+
+    internal fun openCollection(track: Track, collection: List<Track>) {
+        playback.select(track, collection.map { it.id })
         mutableState.update {
             val next = if (track.origin == com.tgknight.privatemusic.core.model.TrackOrigin.LOCAL)
                 it.copy(selectedLocalTrack = track) else it.selectPreviewTrack(track.id)

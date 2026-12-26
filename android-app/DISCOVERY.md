@@ -1,6 +1,6 @@
 # PrivateMusic discovery and collections
 
-Phase C.3 combines imported tracks, the bundled preview catalog, persistent favorites and local playlists. Track IDs resolve independently of titles and display order. Unresolved references remain in the stored collection. The Library supports independent favorite sorting by date or title. Search matches playlist names and descriptions. It does not derive genres, recommendations, popularity or listening history. Opening a track displays its details in the existing player. No audio is started.
+Phase C.3 combines imported tracks, the bundled preview catalog, persistent favorites and local playlists. Track IDs resolve independently of titles and display order. Unresolved references remain in the stored collection. The Library supports independent favorite sorting by date or title. Search matches playlist names and descriptions. It does not derive genres, recommendations, popularity or listening history. In C.4, selecting an available import requests [foreground playback](PLAYBACK.md) in the displayed collection order. Bundled previews remain silent.
 
 ## Import and reconnection
 
@@ -8,7 +8,7 @@ Use Import music on Home, in Your Library or in Settings. Scan device requests R
 
 Rescan a source explicitly to detect changes. Import runs in the application process, survives activity recreation and can stop on process death. Cancel is cooperative between provider calls. An interrupted scan never publishes its partial traversal. A complete scan can mark an unseen track missing. Disconnected or inaccessible locations retain metadata and saved references. Use Relink on an unavailable entry to choose the same recording and retain its ID. If another entry already owns the selection, the operation is refused. Rescanning is required after restoring access.
 
-Metadata uses provider tags and Android media APIs. MP3, AAC, M4A, FLAC, WAV, Vorbis, Opus and other container variants depend on the provider and device. Discovery does not establish decoder support. Transport and playback queue operations remain unavailable. Added and updated counts refer to catalog changes, not files copied. The app does not copy audio.
+Metadata uses provider tags and Android media APIs. MP3, AAC, M4A, FLAC, WAV, Vorbis, Opus and other container variants depend on the provider and device. Discovery does not establish decoder support. Added and updated counts refer to catalog changes. The app does not copy audio.
 
 ## Browsing
 

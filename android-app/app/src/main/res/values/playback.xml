@@ -1,0 +1,22 @@
+<resources>
+    <string name="playback_play">Play</string>
+    <string name="playback_pause">Pause</string>
+    <string name="playback_playing">Playing locally</string>
+    <string name="playback_paused">Paused</string>
+    <string name="playback_loading">Preparing audio…</string>
+    <string name="playback_buffering">Buffering…</string>
+    <string name="playback_interrupted">Playback interrupted</string>
+    <string name="playback_ended">Finished</string>
+    <string name="playback_position">Playback position</string>
+    <string name="playback_upcoming">Up next</string>
+    <string name="playback_last">End of collection</string>
+    <string name="playback_missing">File missing. Relink it in Import music.</string>
+    <string name="playback_permission">Restore audio access or choose the file again.</string>
+    <string name="playback_unsupported">This audio format is unsupported on this device.</string>
+    <string name="playback_malformed">This recording could not be decoded.</string>
+    <string name="playback_output">Audio output failed. Press Play to retry.</string>
+    <string name="playback_focus">Audio focus lost. Press Play to resume.</string>
+    <string name="playback_save_error">Couldn’t save playback position. Playback can continue.</string>
+    <string name="playback_restore_error">Couldn’t restore the last selection.</string>
+    <string name="playback_restore_missing">The last track is no longer in your library.</string>
+</resources>

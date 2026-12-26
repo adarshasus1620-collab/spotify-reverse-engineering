@@ -49,7 +49,14 @@ internal fun QueueScreen(
     onClose: () -> Unit,
     onTrackSelected: (Track) -> Unit
 ) {
-    val upcoming = remember(selected.id) { upcomingPreviews(selected.id) }
+    val snapshot = playbackFor(selected)
+    val sequence = snapshot?.sequence
+    val playback = LocalPlayback.current
+    val catalog = com.tgknight.privatemusic.feature.discovery.LocalCatalog.current
+    val upcoming = remember(selected.id, sequence, catalog) {
+        if (sequence == null) upcomingPreviews(selected.id)
+        else sequence.ids.drop(sequence.index + 1).mapNotNull(catalog::resolve)
+    }
     val margin = LocalMusicLayout.current.spacing.contentMargin.coerceAtMost(26.dp)
     val secondary = Color.White.copy(alpha = 0.76f)
     Box(
@@ -87,18 +94,29 @@ internal fun QueueScreen(
                         FavoriteButton(selected)
                     }
                     Text(
-                        stringResource(selected.availabilityLabel()), color = secondary,
+                        stringResource(snapshot.label(selected)), color = secondary,
                         style = MaterialTheme.typography.bodySmall
                     )
                     HorizontalDivider(Modifier.padding(vertical = 15.dp), thickness = 0.5.dp, color = Color.White.copy(alpha = 0.18f))
                     Text(
-                        stringResource(if (selected.origin == TrackOrigin.LOCAL) R.string.import_queue else R.string.upcoming_previews), Modifier.semantics { heading() },
+                        stringResource(when {
+                            selected.origin != TrackOrigin.LOCAL -> R.string.upcoming_previews
+                            sequence == null -> R.string.import_queue
+                            upcoming.isEmpty() -> R.string.playback_last
+                            else -> R.string.playback_upcoming
+                        }), Modifier.semantics { heading() },
                         style = MaterialTheme.typography.titleMedium
                     )
                 }
                 items(upcoming, key = { it.id }) { track ->
                     MusicTrackRow(
-                        track, onClick = { onTrackSelected(track) }, secondary = secondary,
+                        track, onClick = {
+                            if (sequence == null) onTrackSelected(track)
+                            else {
+                                playback?.jump(track.id)
+                                onClose()
+                            }
+                        }, secondary = secondary,
                         subtitle = stringResource(R.string.track_metadata, track.artist, track.durationLabel())
                     ) { FavoriteButton(track) }
                 }

@@ -65,8 +65,11 @@ internal fun GlassMiniPlayer(
         motion.selection, label = "preview press"
     )
     val local = track.origin == TrackOrigin.LOCAL
+    val playback = LocalPlayback.current
+    val snapshot = playbackFor(track)
+    val pause = snapshot?.transport?.playWhenReady == true
     val description = if (local) stringResource(
-        R.string.import_track_summary, track.title, track.artist, stringResource(track.availabilityLabel())
+        R.string.import_track_summary, track.title, track.artist, stringResource(snapshot.label(track))
     ) else stringResource(R.string.preview_description, track.title, track.artist)
     val openLabel = stringResource(if (local) R.string.import_open else R.string.open_preview)
     val expansion = LocalPlayerExpansion.current
@@ -129,8 +132,15 @@ internal fun GlassMiniPlayer(
                     }
                 }
                 if (showTransport) {
-                    PreviewControl(MusicGlyph.Play, if (local) R.string.import_play_disabled else R.string.preview_play_unavailable)
-                    if (showNext) PreviewControl(MusicGlyph.Next, if (local) R.string.import_next_disabled else R.string.preview_next_unavailable)
+                    if (snapshot.canToggle(track)) {
+                        MiniControl(if (pause) MusicGlyph.Pause else MusicGlyph.Play,
+                            if (pause) R.string.playback_pause else R.string.playback_play) { playback?.toggle() }
+                    } else MiniControl(MusicGlyph.Play, if (local) R.string.import_play_disabled else R.string.preview_play_unavailable)
+                    if (showNext) {
+                        if (snapshot?.sequence?.hasNext == true) {
+                            MiniControl(MusicGlyph.Next, R.string.next_track) { playback?.next() }
+                        } else MiniControl(MusicGlyph.Next, if (local) R.string.import_next_disabled else R.string.preview_next_unavailable)
+                    }
                 }
             }
         }
@@ -138,7 +148,13 @@ internal fun GlassMiniPlayer(
 }
 
 @Composable
-private fun PreviewControl(glyph: MusicGlyph, @StringRes label: Int) {
+private fun MiniControl(glyph: MusicGlyph, @StringRes label: Int, onClick: (() -> Unit)? = null) {
+    if (onClick != null) {
+        androidx.compose.material3.IconButton(onClick, Modifier.size(48.dp)) {
+            MusicIcon(glyph, Modifier.size(22.dp), MaterialTheme.colorScheme.onSurface, stringResource(label))
+        }
+        return
+    }
     val description = stringResource(label)
     Box(
         Modifier.size(48.dp).semantics {

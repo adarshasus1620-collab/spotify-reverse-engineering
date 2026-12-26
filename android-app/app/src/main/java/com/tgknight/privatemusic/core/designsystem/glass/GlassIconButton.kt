@@ -48,7 +48,9 @@ fun GlassIconButton(
     artworkTint: Color? = null,
     floatingDiameter: Dp? = null,
     role: Role = Role.Button,
-    tint: Color = if (isSelected == true) MaterialTheme.colorScheme.primary else LocalContentColor.current
+    tint: Color = if (isSelected == true) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+    controlDiameter: Dp? = null,
+    controlIconSize: Dp? = null
 ) {
     val spacing = LocalMusicLayout.current.spacing
     val source = remember { MutableInteractionSource() }
@@ -77,7 +79,7 @@ fun GlassIconButton(
         contentAlignment = Alignment.Center
     ) {
         LiquidGlassSurface(
-            modifier = Modifier.size(floatingDiameter ?: (32.dp + spacing.artworkRadius)).graphicsLayer {
+            modifier = Modifier.size(controlDiameter ?: floatingDiameter ?: (32.dp + spacing.artworkRadius)).graphicsLayer {
                 scaleX = scale.value
                 scaleY = scale.value
             },
@@ -108,7 +110,7 @@ fun GlassIconButton(
             }
             MusicIcon(
                 glyph, Modifier.align(Alignment.Center).size(
-                    if (floatingDiameter != null) 24.dp else 20.dp + spacing.artworkRadius / 4
+                    controlIconSize ?: if (floatingDiameter != null) 24.dp else 20.dp + spacing.artworkRadius / 4
                 ),
                 tint = if (enabled) tint else tint.copy(alpha = 0.42f), description = description
             )

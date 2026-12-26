@@ -87,6 +87,7 @@ internal fun PlaylistDetailsScreen(
         return
     }
     val catalog = LocalCatalog.current
+    val playCollection = com.tgknight.privatemusic.feature.player.collectionAction(onTrackSelected)
     val tracks = remember(playlist, catalog) { playlist.coverTracks(catalog) }
     var rowMenu by remember(playlist) { mutableStateOf<Int?>(null) }
     rowMenu?.let { position ->
@@ -156,7 +157,7 @@ internal fun PlaylistDetailsScreen(
                 }
             } else {
                 MusicTrackRow(
-                    track, { onTrackSelected(track) }, Modifier.padding(horizontal = margin),
+                    track, { playCollection(track, playlist.trackIds.mapNotNull(catalog::resolve)) }, Modifier.padding(horizontal = margin),
                     subtitle = stringResource(R.string.track_metadata, track.artist, track.durationLabel())
                 ) {
                     if (track.id in library.dates) FavoriteButton(track)
@@ -178,7 +179,7 @@ internal fun PlaylistDetailsScreen(
                 }
             }
             items(filtered, key = { "add/${it.id}" }) { track ->
-                MusicTrackRow(track, { onTrackSelected(track) }, Modifier.padding(horizontal = margin)) {
+                MusicTrackRow(track, { playCollection(track, filtered) }, Modifier.padding(horizontal = margin)) {
                     IconButton({ onAddTrack(playlist.id, track.id) }) {
                         MusicIcon(
                             MusicGlyph.Add, Modifier.size(26.dp), MaterialTheme.colorScheme.primary,

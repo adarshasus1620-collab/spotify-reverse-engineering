@@ -2,15 +2,21 @@
 
 # PrivateMusic
 
-PrivateMusic is a local-first Android music app in development. Import local music by reference, explore five bundled previews, and organize both in playlists and favorites. **Audio playback is unavailable in this build.** PrivateMusic does not connect to Spotify or any other music service.
+PrivateMusic is a local-first Android music app in development. Import local music by reference, explore five bundled previews, and organize both in playlists and favorites. Phase C.4 adds foreground playback of imported music using AndroidX Media3. Bundled previews remain silent. PrivateMusic does not connect to Spotify or any other music service.
 
 ## What works today
 
 - Home shows recently imported music, albums, artists and bundled previews. Search filters songs, albums, artists and playlists.
 - Your Library supports sorting, lists and grids. Create opens a validated playlist dialog. You can edit names and descriptions, add or remove individual tracks, reorder them by dragging or using arrows, and confirm playlist deletion. Favorites persist independently.
-- The floating mini-player, Now Playing and Queue share the selected track. Tap or drag to expand and swipe down to dismiss. Transport, seeking and volume are disabled. Only bundled previews offer upcoming sample selections.
+- The floating mini-player, Now Playing and Queue share the selected track. Tap or drag to expand and swipe down to dismiss. Use Play, Pause, Previous and Next within the displayed collection, and seek where the file supports it. Backgrounding or locking pauses playback. Use the device volume controls.
 - Settings supports Light, Dark and System appearance with five accent choices. The Privacy dashboard explains local storage and current limitations.
 - Compact windows use a five-item floating dock. Wider layouts can show a sidebar, playlist details, Privacy or Queue alongside the main pane. Layout decisions use the current window, insets and text scale. Glass rendering has a lighter path for constrained hardware.
+
+## Resume playback
+
+PrivateMusic restores the last saved track and position **paused** on the next launch, including after a force-stop or device restart. Tap Play to recheck local access and continue. Artwork and metadata come from the catalog. Selecting a bundled preview saves that silent preview at zero. Completed tracks restart from the beginning.
+
+During playback the app checkpoints approximately every 15 seconds and also saves on selection, pause, seek and lifecycle changes. Abrupt termination can lose progress or a selection change since the last completed save. Resume precision depends on the audio format. No queue or listening history is saved.
 
 ## Import local music
 
@@ -33,7 +39,8 @@ The app uses Kotlin, Jetpack Compose and Material 3 in a single Android activity
 | Favorites | Versioned app-private `favorites.json` with track IDs and dates added |
 | Local music catalog | Private, versioned JSON manifest and verified segments under `filesDir/catalog/` |
 | Imported covers | Bounded memory cache and up to 32 MiB of private thumbnail storage |
-| Selected track | Session memory |
+| Last selection and position | Separate private Preferences DataStore, one stable ID and position |
+| Current collection order | Session memory only |
 | Preview artwork and metadata | Bundled with the app |
 
 No account, centralized backend or application database is required. This build has no Internet permission, analytics, telemetry or advertising SDK. Backup is disabled in the manifest and transfer exclusions are configured. Actual device transfer behavior needs device-specific verification.
@@ -70,11 +77,15 @@ The package is `com.tgknight.privatemusic`. An in-place update requires compatib
 
 Phase B.1.7 covers the adaptive interface, rendering efficiency and verification. See [verification and device coverage](android-app/UI-VERIFICATION.md), [navigation](android-app/NAVIGATION.md), [discovery](android-app/DISCOVERY.md) and [artwork](android-app/ARTWORK.md).
 
-Phase C.2 passed physical-device acceptance for persistent favorites and playlist management. Legacy arrays and version 1 playlists migrate on the first actual playlist change. Phase C.3 adds local music import with [atomic catalog storage and recovery](android-app/STORAGE.md). Host verification passed. Physical-device acceptance for C.3 is pending.
+Phase C.2 passed physical-device acceptance for persistent favorites and playlist management. Legacy arrays and version 1 playlists migrate on the first actual playlist change. Phase C.3 adds local music import with [atomic catalog storage and recovery](android-app/STORAGE.md). Phase C.3 passed physical acceptance on the Galaxy A03 Core.
 
-Media3 playback is planned for Phase C.4. The independent ad and tracker filtering engine is scheduled for Phase E. Listening history, recommendations and optional peer synchronization remain future work.
+## Roadmap
 
-A secure in-app updater is required before public release. It must check versions and release notes through GitHub Releases, verify signed APKs against the application identity and trusted signer, and require Android installation confirmation. This feature is planned.
+1. **C.4.9a — Persistent playback state.** Verify [paused restoration](android-app/PLAYBACK.md) after process death, force-stop and reboot on the Galaxy A03 Core. After manual acceptance, record the approved C.4 GitHub checkpoint.
+2. **C.4.10 — Secure In-App Updater.** Immediately after the checkpoint and before C.5, implement version checks and release notes through GitHub Releases. Verify each APK against the application identity and trusted signer, and require Android installation confirmation. The updater remains mandatory before public release.
+3. **C.5 — Background playback.** Add MediaSessionService, notifications and lock-screen controls.
+4. **C.6 — Queue and history.** Add advanced queue controls, shuffle, repeat and listening history.
+5. **Phase D** covers equalizer controls. **Phase E** covers independent ad and tracker filtering. Recommendations and optional peer synchronization remain planned.
 
 ## Independent research
 

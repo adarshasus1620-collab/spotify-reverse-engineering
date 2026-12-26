@@ -2,6 +2,7 @@ package com.tgknight.privatemusic
 
 import android.app.Application
 import com.tgknight.privatemusic.core.storage.AtomicCatalogStore
+import com.tgknight.privatemusic.core.storage.PlaybackCheckpointStore
 import com.tgknight.privatemusic.data.library.MusicImportCoordinator
 import com.tgknight.privatemusic.data.local.LocalArtworkLoader
 import com.tgknight.privatemusic.core.storage.AndroidStorageFiles
@@ -20,6 +21,7 @@ class PrivateMusicApplication : Application() {
     internal val catalog by lazy { AtomicCatalogStore(AndroidStorageFiles(this, StorageDocumentSpec.CATALOG)) }
     internal val audioSources by lazy { com.tgknight.privatemusic.data.local.LocalAudioSourceResolver(this, catalog) }
     internal val imports by lazy { MusicImportCoordinator(this, catalog) }
+    internal val playbackCheckpoints by lazy { PlaybackCheckpointStore(this) }
     internal val covers by lazy { LocalArtworkLoader(this) }
     private fun aliases() = catalog.state.value.visible?.entries?.singleOrNull()?.aliases.orEmpty()
     internal val playlists: PlaylistRepository by lazy {

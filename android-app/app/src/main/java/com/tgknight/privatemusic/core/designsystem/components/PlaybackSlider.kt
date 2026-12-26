@@ -29,7 +29,8 @@ fun PlaybackSlider(
     modifier: Modifier = Modifier,
     color: Color = LocalContentColor.current,
     railColor: Color = color.copy(alpha = 0.24f),
-    onChange: ((Float) -> Unit)? = null
+    onChange: ((Float) -> Unit)? = null,
+    onFinished: (() -> Unit)? = null
 ) {
     val value = if (fraction.isFinite()) fraction.coerceIn(0f, 1f) else 0f
     val bounds = modifier.fillMaxWidth().height(LocalMusicLayout.current.spacing.touchTarget)
@@ -38,7 +39,7 @@ fun PlaybackSlider(
         PlaybackRail(value, color, railColor, bounds.progressSemantics(value).semantics { disabled() })
     } else {
         Slider(
-            value = value, onValueChange = onChange, modifier = bounds,
+            value = value, onValueChange = onChange, onValueChangeFinished = onFinished, modifier = bounds,
             thumb = {},
             track = { PlaybackRail(it.value, color, railColor, Modifier.fillMaxWidth().height(14.dp), showThumb = true) }
         )

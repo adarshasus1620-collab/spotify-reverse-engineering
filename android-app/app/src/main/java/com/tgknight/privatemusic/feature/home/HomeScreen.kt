@@ -91,6 +91,7 @@ internal fun HomeScreen(
         val small = (content / 3).coerceIn(minOf(102.dp * scale, 160.dp), 160.dp)
         val groups = remember(columns) { shortcuts.chunked(columns) }
         val catalog = com.tgknight.privatemusic.feature.discovery.LocalCatalog.current
+        val playCollection = com.tgknight.privatemusic.feature.player.collectionAction(onTrackSelected)
         val artists = remember(catalog) { catalog.tracks.distinctBy(Track::artist) }
         val albums = remember(catalog) { catalog.albums.values.map { it.first() } }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
@@ -148,7 +149,7 @@ internal fun HomeScreen(
                     ) {
                         items(catalog.recent, key = { it.id }) { song ->
                             com.tgknight.privatemusic.core.designsystem.components.ArtworkCard(
-                                song, song.title, song.artist, { onTrackSelected(song) }, Modifier.width(small)
+                                song, song.title, song.artist, { playCollection(song, catalog.recent) }, Modifier.width(small)
                             )
                         }
                     }
@@ -165,7 +166,9 @@ internal fun HomeScreen(
                     items(albums, key = { it.id }) { track ->
                         Box(
                             Modifier.width(featured).heightIn(min = featured).clip(RoundedCornerShape(14.dp))
-                                .clickable(role = Role.Button) { onTrackSelected(track) },
+                                .clickable(role = Role.Button) {
+                                    playCollection(track, catalog.albums.getValue(Triple(track.album, track.artist, track.origin)))
+                                },
                             contentAlignment = Alignment.BottomStart
                         ) {
                             CoverArtwork(track, Modifier.matchParentSize(), 0.dp)
@@ -221,7 +224,9 @@ internal fun HomeScreen(
                 ) {
                     items(artists, key = { it.artist }) { track ->
                         Column(
-                            Modifier.width(small).clickable(role = Role.Button) { onTrackSelected(track) },
+                            Modifier.width(small).clickable(role = Role.Button) {
+                                playCollection(track, catalog.artists.getValue(track.artist to track.origin))
+                            },
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             CoverArtwork(track, Modifier.size(small), small / 2)

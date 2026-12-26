@@ -79,6 +79,7 @@ internal fun SearchScreen(
     val favorites = LocalLibrary.current.dates.keys
     val waitingForPlaylists = filter == CollectionKind.PLAYLISTS && LocalLibrary.current.playlists !is DocumentState.Ready
     val catalog = com.tgknight.privatemusic.feature.discovery.LocalCatalog.current
+    val playCollection = com.tgknight.privatemusic.feature.player.collectionAction(onTrackSelected)
     val results by androidx.compose.runtime.produceState(
         emptyList<CollectionEntry>(), browse, query, filter, playlists, favorites, catalog
     ) {
@@ -101,13 +102,14 @@ internal fun SearchScreen(
         focus.clearFocus()
         when {
             entry.playlist != null -> onPlaylist(entry.playlist)
-            entry.kind == CollectionKind.SONGS -> onTrackSelected(entry.tracks.first())
+            entry.kind == CollectionKind.SONGS -> playCollection(entry.tracks.first(),
+                results.filter { it.kind == CollectionKind.SONGS }.map { it.tracks.first() })
             else -> groupKey = entry.key
         }
     }
 
     results.firstOrNull { it.key == groupKey }?.let { entry ->
-        GroupTracks(entry, { groupKey = null }, onTrackSelected)
+        GroupTracks(entry, { groupKey = null }) { playCollection(it, entry.tracks) }
     }
 
     LazyVerticalGrid(
@@ -148,7 +150,7 @@ internal fun SearchScreen(
                     MusicSectionHeader(stringResource(R.string.import_recent), Modifier.padding(vertical = 12.dp))
                 }
                 items(catalog.recent, key = { it.id }) { song ->
-                    BrowseTile(song.title, song) { onTrackSelected(song) }
+                    BrowseTile(song.title, song) { playCollection(song, catalog.recent) }
                 }
             }
             item("catalog", span = { GridItemSpan(maxLineSpan) }) {
